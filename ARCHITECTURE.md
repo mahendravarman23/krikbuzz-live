@@ -81,6 +81,47 @@ ws://localhost:8080/ws?matchId=<id>&since=<seq>
 - **Protocol:** Native WebSocket (`org.springframework.web.socket.WebSocketHandler`) — **not** STOMP or Socket.IO, preserving direct compatibility with standard WebSocket clients and competition test harnesses.
 - **Always-Live Demo Match:** `matchId=demo` is reserved for the continuous live demo match.
 
+## Authentication, JWT & RBAC (Implemented in Phase 3)
+
+### Authentication Request Flow
+
+```mermaid
+sequenceDiagram
+    participant U as React Frontend
+    participant C as AuthController
+    participant S as AuthService
+    participant DB as PostgreSQL (users)
+    participant J as JwtTokenService (HS256)
+
+    U->>C: POST /api/auth/signup or /login
+    C->>S: Validate DTO + normalize email
+    S->>DB: Lookup / insert user (BCrypt work factor 12)
+    S->>J: Sign HS256 JWT (sub=userId, iss, iat, exp)
+    J-->>C: Signed JWT
+    C-->>U: 201/200 { token, user: { id, email, name, role } }
+    U->>C: GET /api/auth/me (Authorization: Bearer token)
+    C->>DB: NimbusJwtDecoder validates HS256/exp/iss + DatabaseJwtAuthenticationConverter loads current role
+    C-->>U: 200 UserResponse
+```
+
+### Role Permission Matrix
+
+| Endpoint / Route Pattern | Public | `FAN` | `ADMIN` |
+| --- | --- | --- | --- |
+| `GET /api/health` | Allow | Allow | Allow |
+| `POST /api/auth/signup`, `POST /api/auth/login` | Allow | Allow | Allow |
+| `GET /api/auth/me` | `401` | Allow | Allow |
+| `GET /api/matches`, `/api/matches/*`, `/balls`, `/leaderboard` *(reserved)* | Allow | Allow | Allow |
+| `POST /api/matches/*/predictions`, `/chat`, `/ask` *(reserved)* | `401` | Allow | Allow |
+| `POST /api/matches/*/simulate` *(reserved)* | `401` | `403` | Allow |
+
+### Security Decisions & Trade-offs
+
+- **Stateless Bearer Auth & CSRF:** CSRF protection is disabled because authentication uses `Authorization: Bearer <token>` headers rather than browser-managed session cookies.
+- **Database-Backed Role Verification:** `DatabaseJwtAuthenticationConverter` loads the user's current `UserRole` from PostgreSQL on every authenticated request rather than trusting a role claim in the JWT or frontend state.
+- **BCrypt & 72-Byte Limit:** Passwords are hashed with `BCryptPasswordEncoder` (default work factor `12`) without trimming or mutating the raw password, and signup enforces BCrypt's 72 UTF-8 byte ceiling.
+- **Frontend `sessionStorage` Trade-off:** Storing the short-lived JWT (60 min default) in `sessionStorage` scopes tokens to the current browser tab and clears them on tab close, trading cross-tab persistence and HttpOnly cookie XSS isolation for simplicity in this SPA demo.
+
 ## Database Schema & ER Diagram (Implemented in Phase 2)
 
 Flyway migrations `V2__create_core_tables.sql` and `V3__seed_demo_match_data.sql` manage the 10-table PostgreSQL schema with Hibernate `ddl-auto: validate`.

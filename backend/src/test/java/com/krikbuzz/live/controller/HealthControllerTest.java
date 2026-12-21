@@ -1,14 +1,17 @@
 package com.krikbuzz.live.controller;
 
+import com.krikbuzz.live.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -21,6 +24,9 @@ class HealthControllerTest {
     @Autowired
     private MockMvc mockMvc;
 
+    @MockitoBean
+    private UserRepository userRepository;
+
     @Test
     void healthEndpointReturnsOkWithoutAuthentication() throws Exception {
         mockMvc.perform(get("/api/health"))
@@ -30,8 +36,11 @@ class HealthControllerTest {
     }
 
     @Test
-    void unimplementedApiRoutesRequireAuthentication() throws Exception {
-        mockMvc.perform(get("/api/matches"))
+    void protectedRoutesRequireAuthentication() throws Exception {
+        mockMvc.perform(get("/api/auth/me"))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(post("/api/matches/demo/predictions"))
                 .andExpect(status().isUnauthorized());
     }
 

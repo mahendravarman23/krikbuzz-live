@@ -9,3 +9,9 @@ app:
   cors:
     allowed-origins:
       - http://localhost:5173
+  jwt:
+    secret: test-only-jwt-secret-key-minimum-32-bytes-long!
+    expiration-minutes: 60
+    issuer: krikbuzz-live-test
+  security:
+    bcrypt-strength: 4

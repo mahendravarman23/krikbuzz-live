@@ -2,8 +2,8 @@
 
 An AI-powered real-time cricket match centre built for a full-stack developer competition.
 
-> **Current Phase:** Phase 2 — Database Design & Persistence.
-> PostgreSQL 18.6 schema (Flyway `V1`–`V3`), JPA entities, repositories, and real PostgreSQL integration tests are implemented alongside the Phase 1 foundation. Auth, WebSocket, simulator, predictions, chat, and AI endpoints are planned for upcoming phases.
+> **Current Phase:** Phase 3 — Secure Authentication & Role-Based Access.
+> PostgreSQL 18.6 schema (Flyway `V1`–`V3`), JWT authentication (`POST /api/auth/signup`, `POST /api/auth/login`, `GET /api/auth/me`), database-backed RBAC (`FAN` / `ADMIN`), admin provisioning, and React auth pages (`/login`, `/signup`) are implemented. Match APIs, simulator, WebSocket, predictions, chat, and AI are planned for upcoming phases.
 
 ## Tech Stack
 
@@ -46,7 +46,12 @@ Copy `.env.example` to `.env` at the repository root (never commit `.env`):
 | `DB_PASSWORD` | PostgreSQL password | *(set locally, never commit)* |
 | `SERVER_PORT` | Backend HTTP port | `8080` |
 | `CORS_ALLOWED_ORIGINS` | Allowed frontend origin(s) for CORS | `http://localhost:5173` |
-| `JWT_SECRET` | Signing secret for JWTs *(Phase 2+)* | *(256-bit random secret)* |
+| `JWT_SECRET` | HS256 signing secret (minimum 32 bytes / 256 bits) | *(generate locally; required at startup)* |
+| `JWT_EXPIRATION_MINUTES` | Access token lifetime in minutes | `60` |
+| `JWT_ISSUER` | Expected JWT `iss` claim | `krikbuzz-live` |
+| `ADMIN_EMAIL` | Optional initial admin email | *(unset)* |
+| `ADMIN_PASSWORD` | Optional initial admin password (8–72 UTF-8 bytes) | *(unset)* |
+| `ADMIN_NAME` | Optional initial admin display name | `Krikbuzz Admin` |
 | `GEMINI_API_KEY` | Google Gemini API key *(Phase 3+)* | *(your API key)* |
 | `REDIS_URL` | Redis Pub/Sub URL *(later phase)* | `redis://localhost:6379` |
 | `VITE_API_BASE_URL` | Backend base URL for Vite frontend | `http://localhost:8080` |
@@ -103,8 +108,9 @@ Open `http://localhost:5173` in your browser to see the Krikbuzz Live foundation
 | Flyway schema (`V1`–`V3`) & seed data | **Implemented** | 10 tables, 2 fictional teams (11 players each), `demo` match (10 overs/innings) |
 | JPA entities & repositories | **Implemented** | Strict `ddl-auto: validate`, `Instant` UTC timestamps, paginated queries |
 | PostgreSQL 18.6 integration tests | **Implemented** | Runs against isolated `krikbuzz_live_test` DB when `DB_PASSWORD` is set |
-| Auth (`signup`, `login`, JWT) | Planned (Phase 3) | Contract documented in `ARCHITECTURE.md` |
-| Match feed, simulator & Native WebSocket | Planned (Phase 3+) | `/ws?matchId=demo&since=<seq>` |
+| Auth (`signup`, `login`, `me`, JWT, RBAC) | **Implemented** | HS256 JWT, BCrypt (work factor 12), DB-backed `FAN` / `ADMIN` roles, `/login` & `/signup` UI |
+| Admin provisioning | **Implemented** | Env-based `AdminInitializer` (idempotent, never promotes `FAN`) |
+| Match feed, simulator & Native WebSocket | Planned (Phase 4+) | `/ws?matchId=demo&since=<seq>` |
 | Predictions, leaderboard, chat, Gemini AI | Planned (Phase 4+) | Contract documented in `ARCHITECTURE.md` |
 
 ## Testing & Build Commands
@@ -127,4 +133,4 @@ npm run build
 ## AI Usage Log
 
 - **Phase 1:** Used AI coding assistant to scaffold the Spring Boot 3.5.16 + Maven Wrapper backend, React 19 + Vite + Tailwind CSS v4 frontend, automated unit/integration tests, and architectural documentation. All generated files, configurations, and test suites were reviewed and verified locally via Maven and npm builds/tests.
-- **Phase 2:** Used AI coding assistant to design the 10-table PostgreSQL 18.6 schema (`V2`–`V3` Flyway migrations), upgrade Flyway to `11.20.3` for PostgreSQL 18 compatibility, implement JPA entities and paginated repositories, and verify constraints against an isolated `krikbuzz_live_test` database.
+- **Phase 3:** Used AI coding assistant to implement Spring Security OAuth2 Resource Server HS256 JWT auth, BCrypt (strength 12), `AuthController`/`AuthService`/`AdminInitializer`, React `AuthContext` + `/login` and `/signup` pages, and PostgreSQL + Vitest security test suites. All tests and builds were verified locally.
