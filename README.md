@@ -2,8 +2,8 @@
 
 An AI-powered real-time cricket match centre built for a full-stack developer competition.
 
-> **Current Phase:** Phase 1 — Project Foundation Only.
-> Only `GET /api/health` and the frontend health-connectivity foundation are implemented. All match, auth, WebSocket, prediction, chat, and AI features are planned for upcoming phases.
+> **Current Phase:** Phase 2 — Database Design & Persistence.
+> PostgreSQL 18.6 schema (Flyway `V1`–`V3`), JPA entities, repositories, and real PostgreSQL integration tests are implemented alongside the Phase 1 foundation. Auth, WebSocket, simulator, predictions, chat, and AI endpoints are planned for upcoming phases.
 
 ## Tech Stack
 
@@ -100,9 +100,12 @@ Open `http://localhost:5173` in your browser to see the Krikbuzz Live foundation
 | Spring Security baseline | **Implemented** | Stateless, permits `/api/health`, locks down all other routes |
 | Restricted local CORS | **Implemented** | Allows `http://localhost:5173` via `CORS_ALLOWED_ORIGINS` |
 | Frontend foundation UI | **Implemented** | Typed `fetchHealthStatus` client with loading, connected, error, retry states |
-| Auth (`signup`, `login`, JWT) | Planned (Phase 2) | Contract documented in `ARCHITECTURE.md` |
-| Match feed, simulator & Native WebSocket | Planned (Phase 2) | `/ws?matchId=demo&since=<seq>` |
-| Predictions, leaderboard, chat, Gemini AI | Planned (Phase 3+) | Contract documented in `ARCHITECTURE.md` |
+| Flyway schema (`V1`–`V3`) & seed data | **Implemented** | 10 tables, 2 fictional teams (11 players each), `demo` match (10 overs/innings) |
+| JPA entities & repositories | **Implemented** | Strict `ddl-auto: validate`, `Instant` UTC timestamps, paginated queries |
+| PostgreSQL 18.6 integration tests | **Implemented** | Runs against isolated `krikbuzz_live_test` DB when `DB_PASSWORD` is set |
+| Auth (`signup`, `login`, JWT) | Planned (Phase 3) | Contract documented in `ARCHITECTURE.md` |
+| Match feed, simulator & Native WebSocket | Planned (Phase 3+) | `/ws?matchId=demo&since=<seq>` |
+| Predictions, leaderboard, chat, Gemini AI | Planned (Phase 4+) | Contract documented in `ARCHITECTURE.md` |
 
 ## Testing & Build Commands
 
@@ -124,3 +127,4 @@ npm run build
 ## AI Usage Log
 
 - **Phase 1:** Used AI coding assistant to scaffold the Spring Boot 3.5.16 + Maven Wrapper backend, React 19 + Vite + Tailwind CSS v4 frontend, automated unit/integration tests, and architectural documentation. All generated files, configurations, and test suites were reviewed and verified locally via Maven and npm builds/tests.
+- **Phase 2:** Used AI coding assistant to design the 10-table PostgreSQL 18.6 schema (`V2`–`V3` Flyway migrations), upgrade Flyway to `11.20.3` for PostgreSQL 18 compatibility, implement JPA entities and paginated repositories, and verify constraints against an isolated `krikbuzz_live_test` database.

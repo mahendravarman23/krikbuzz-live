@@ -81,58 +81,166 @@ ws://localhost:8080/ws?matchId=<id>&since=<seq>
 - **Protocol:** Native WebSocket (`org.springframework.web.socket.WebSocketHandler`) — **not** STOMP or Socket.IO, preserving direct compatibility with standard WebSocket clients and competition test harnesses.
 - **Always-Live Demo Match:** `matchId=demo` is reserved for the continuous live demo match.
 
-## Proposed Data Model (Planned for Phase 2+)
+## Database Schema & ER Diagram (Implemented in Phase 2)
+
+Flyway migrations `V2__create_core_tables.sql` and `V3__seed_demo_match_data.sql` manage the 10-table PostgreSQL schema with Hibernate `ddl-auto: validate`.
 
 ```mermaid
 erDiagram
     USERS ||--o{ PREDICTIONS : places
+    USERS ||--o{ LEADERBOARD : ranks
     USERS ||--o{ CHAT_MESSAGES : sends
-    MATCHES ||--o{ BALL_EVENTS : contains
-    MATCHES ||--o{ PREDICTIONS : receives
+    TEAMS ||--o{ PLAYERS : rosters
+    TEAMS ||--o{ MATCHES : plays_as
+    MATCHES ||--o{ MATCH_CYCLES : runs
+    MATCHES ||--o{ BALLS : records
+    MATCHES ||--o{ PREDICTIONS : hosts
+    MATCHES ||--o{ LEADERBOARD : tracks
     MATCHES ||--o{ CHAT_MESSAGES : hosts
+    MATCH_CYCLES ||--o{ INNINGS : contains
+    MATCH_CYCLES ||--o{ BALLS : groups
+    MATCH_CYCLES ||--o{ PREDICTIONS : scopes
+    INNINGS ||--o{ BALLS : logs
+    INNINGS ||--o{ PREDICTIONS : targets
 
     USERS {
         uuid id PK
-        string username
-        string email
+        string name
+        string email "unique lower(email)"
         string password_hash
-        timestamp created_at
+        string role "FAN | ADMIN"
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    TEAMS {
+        uuid id PK
+        string name UK
+        string short_name UK
+    }
+    PLAYERS {
+        uuid id PK
+        uuid team_id FK
+        string name
+        string playing_role "BATTER | BOWLER | ALL_ROUNDER | WICKET_KEEPER"
     }
     MATCHES {
-        string id PK
+        string id PK "e.g. demo"
         string title
-        string status
-        string batting_team
-        string bowling_team
-        int current_seq
+        uuid team_a_id FK
+        uuid team_b_id FK
+        string status "SCHEDULED | LIVE | COMPLETED"
+        int current_cycle
+        bigint last_seq "monotonic across cycles"
+        int overs_per_innings
     }
-    BALL_EVENTS {
-        bigint id PK
+    MATCH_CYCLES {
+        uuid id PK
         string match_id FK
-        int seq
+        int cycle_number
+        string status "LIVE | COMPLETED"
+        uuid winner_team_id FK
+    }
+    INNINGS {
+        uuid id PK
+        uuid match_cycle_id FK
+        int innings_number "1 | 2"
+        uuid batting_team_id FK
+        uuid bowling_team_id FK
+        int total_runs
+        int wickets "0..10"
+        int legal_balls
+        uuid striker_id FK
+        uuid non_striker_id FK
+        uuid current_bowler_id FK
+        int target_runs
+        string status "NOT_STARTED | IN_PROGRESS | COMPLETED"
+    }
+    BALLS {
+        uuid id PK
+        string match_id FK
+        uuid match_cycle_id FK
+        uuid innings_id FK
+        bigint seq "unique (match_id, seq)"
         int over_number
-        int ball_number
-        int runs
+        int delivery_number
+        uuid batter_id FK
+        uuid non_striker_id FK
+        uuid bowler_id FK
+        int batter_runs
+        int extra_runs
+        string extra_type "NONE | WIDE | NO_BALL | BYE | LEG_BYE"
+        int total_runs
+        boolean is_legal
         boolean is_wicket
-        string commentary
-        timestamp created_at
+        string wicket_type
+        uuid dismissed_player_id FK
+        int score_after
+        int wickets_after
+        int legal_balls_after
+        text commentary
+        string commentary_status "PENDING | READY | FAILED"
     }
     PREDICTIONS {
         uuid id PK
-        string match_id FK
         uuid user_id FK
-        int target_seq
-        string predicted_outcome
-        int points_awarded
+        string match_id FK
+        uuid match_cycle_id FK
+        uuid innings_id FK
+        int over_number
+        string bucket "0-5 | 6-10 | 11+"
+        string status "PENDING | LOCKED | SCORED | VOID"
+        int actual_runs
+        int awarded_points "0 | 3 | 10"
+    }
+    LEADERBOARD {
+        uuid id PK
+        uuid user_id FK
+        string match_id FK
+        int total_points
+        int predictions_count
+        int correct_predictions
     }
     CHAT_MESSAGES {
         uuid id PK
         string match_id FK
         uuid user_id FK
-        string message
-        timestamp created_at
+        string text "max 500 chars"
+        string moderation_status "PENDING | APPROVED | REJECTED"
     }
 ```
+
+### Table Descriptions, Foreign Keys & Indexes
+
+| Table | Primary Key | Key Foreign Keys | Key Constraints & Indexes |
+| --- | --- | --- | --- |
+| `users` | `id (UUID)` | — | `uq_users_email_lower` on `LOWER(email)`, `role IN ('FAN', 'ADMIN')` |
+| `teams` | `id (UUID)` | — | Unique `name`, unique `short_name` |
+| `players` | `id (UUID)` | `team_id -> teams(id)` | `idx_players_team_id`, valid `playing_role` |
+| `matches` | `id (VARCHAR)` | `team_a_id`, `team_b_id -> teams(id)` | `team_a_id <> team_b_id`, `last_seq >= 0`, `overs_per_innings` 1..50 |
+| `match_cycles` | `id (UUID)` | `match_id -> matches(id)`, `winner_team_id -> teams(id)` | `uq_match_cycles_match_cycle (match_id, cycle_number)`, `idx_match_cycles_match_id` |
+| `innings` | `id (UUID)` | `match_cycle_id`, `batting_team_id`, `bowling_team_id`, `striker_id`, `non_striker_id`, `current_bowler_id` | `uq_innings_cycle_number (match_cycle_id, innings_number)`, `wickets` 0..10, `legal_balls >= 0`, `batting_team_id <> bowling_team_id` |
+| `balls` | `id (UUID)` | `match_id`, `match_cycle_id`, `innings_id`, `batter_id`, `non_striker_id`, `bowler_id`, `dismissed_player_id` | `uq_balls_match_seq (match_id, seq)`, `idx_balls_match_seq (match_id, seq ASC)`, `idx_balls_innings_over (innings_id, over_number, seq ASC)` |
+| `predictions` | `id (UUID)` | `user_id`, `match_id`, `match_cycle_id`, `innings_id` | `uq_predictions_user_innings_over (user_id, innings_id, over_number)`, `bucket IN ('0-5','6-10','11+')`, `awarded_points IN (0,3,10)`, `idx_predictions_innings_over_status` |
+| `leaderboard` | `id (UUID)` | `user_id`, `match_id` | `uq_leaderboard_match_user (match_id, user_id)`, `idx_leaderboard_match_ranking (match_id, total_points DESC, correct_predictions DESC, updated_at ASC)` |
+| `chat_messages` | `id (UUID)` | `match_id`, `user_id` | `idx_chat_messages_match_history (match_id, moderation_status, created_at DESC)`, `text` non-blank <= 500 chars |
+
+### Match Cycle Lifecycle & Ball Sequence Strategy
+
+- **Continuous Demo Match (`demo`):** When a 10-over-per-side match cycle finishes, a new `match_cycles` row (`cycle_number + 1`) and fresh `innings` rows are created while `matches.last_seq` continues incrementing monotonically (`last_seq + 1`). `last_seq` is **never** reset between cycles, ensuring WebSocket clients reconnecting with `since=<seq>` never suffer sequence collisions.
+- **Atomic Sequence Allocation (Planned Phase 3+):** The simulator will lock the `matches` row (`SELECT ... FOR UPDATE`), increment `last_seq`, insert the `balls` row, and update `innings` (`total_runs`, `wickets`, `legal_balls`) in a **single database transaction**. Any failure rolls back the entire transaction so no gaps are left in `seq`.
+- **Overs & Run Rate:** Derived strictly from integer `legal_balls` (`(legal_balls / 6) + "." + (legal_balls % 6)`), never stored as floating-point values. Wides and no-balls set `is_legal = false` and do not increment `legal_balls`.
+
+### Transaction Boundaries, Prediction Locking & Scoring Policy (Planned Phase 3+)
+
+- **Prediction Uniqueness:** Enforced at the database level via `uq_predictions_user_innings_over (user_id, innings_id, over_number)` to prevent duplicate submissions under concurrent HTTP requests.
+- **Locking:** Before persisting the first delivery of over $N$, all `PENDING` predictions for `(innings_id, over_number = N)` transition to `LOCKED` with `locked_at = NOW()` in the same transaction.
+- **Scoring & Leaderboard:** When the 6th legal ball of over $N$ completes, `LOCKED` predictions for over $N$ are scored exactly once (`status = 'SCORED'`, `awarded_points` in `{0, 3, 10}`) and `leaderboard` totals (`total_points`, `predictions_count`, `correct_predictions`) are updated in the **same transaction**. Leaderboard points are cumulative per `match_id` across `demo` cycles.
+- **Incomplete Overs Policy:** If an innings ends early (all out or target chased) before 6 legal deliveries are bowled in over $N$, any `LOCKED` or `PENDING` predictions for that incomplete over are marked `VOID` (0 points, not counted against accuracy).
+
+### Database Design Trade-offs
+
+- **Flyway `11.20.3`:** Upgraded from Spring Boot 3.5.16's default `11.7.2` to eliminate the PostgreSQL 18.6 unsupported-database warning while staying on the same Flyway 11.x major release.
+- **No Bidirectional JPA Collections:** Entities use unidirectional `@ManyToOne(fetch = FetchType.LAZY)` relationships to prevent N+1 queries and accidental recursive JSON serialization; all list queries accept `Pageable` to avoid unbounded reads.
 
 ## Proposed WebSocket Reconnect Mechanism (Planned)
 

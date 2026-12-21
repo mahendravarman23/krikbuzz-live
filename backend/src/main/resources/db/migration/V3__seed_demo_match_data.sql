@@ -1,0 +1,99 @@
+-- V3: Idempotent seed data for two fictional teams (11 players each) and the always-live "demo" match.
+-- Does NOT seed fake ball events or hardcoded admin credentials.
+
+INSERT INTO teams (id, name, short_name)
+VALUES
+    ('11111111-1111-1111-1111-111111111101', 'Mumbai Mavericks', 'MUM'),
+    ('11111111-1111-1111-1111-111111111102', 'Bengaluru Strikers', 'BLR')
+ON CONFLICT (id) DO NOTHING;
+
+-- Mumbai Mavericks (11 players)
+INSERT INTO players (id, team_id, name, playing_role)
+VALUES
+    ('22222222-2222-2222-2222-222222220101', '11111111-1111-1111-1111-111111111101', 'Aarav Kulkarni', 'BATTER'),
+    ('22222222-2222-2222-2222-222222220102', '11111111-1111-1111-1111-111111111101', 'Rohan Deshmukh', 'BATTER'),
+    ('22222222-2222-2222-2222-222222220103', '11111111-1111-1111-1111-111111111101', 'Kabir Sawant', 'WICKET_KEEPER'),
+    ('22222222-2222-2222-2222-222222220104', '11111111-1111-1111-1111-111111111101', 'Vivaan Joshi', 'BATTER'),
+    ('22222222-2222-2222-2222-222222220105', '11111111-1111-1111-1111-111111111101', 'Siddharth Patil', 'ALL_ROUNDER'),
+    ('22222222-2222-2222-2222-222222220106', '11111111-1111-1111-1111-111111111101', 'Nikhil Shinde', 'ALL_ROUNDER'),
+    ('22222222-2222-2222-2222-222222220107', '11111111-1111-1111-1111-111111111101', 'Aditya Gokhale', 'ALL_ROUNDER'),
+    ('22222222-2222-2222-2222-222222220108', '11111111-1111-1111-1111-111111111101', 'Pranav More', 'BOWLER'),
+    ('22222222-2222-2222-2222-222222220109', '11111111-1111-1111-1111-111111111101', 'Tanmay Bhosale', 'BOWLER'),
+    ('22222222-2222-2222-2222-222222220110', '11111111-1111-1111-1111-111111111101', 'Ishaan Rane', 'BOWLER'),
+    ('22222222-2222-2222-2222-222222220111', '11111111-1111-1111-1111-111111111101', 'Devansh Kamat', 'BOWLER')
+ON CONFLICT (id) DO NOTHING;
+
+-- Bengaluru Strikers (11 players)
+INSERT INTO players (id, team_id, name, playing_role)
+VALUES
+    ('22222222-2222-2222-2222-222222220201', '11111111-1111-1111-1111-111111111102', 'Karthik Rao', 'BATTER'),
+    ('22222222-2222-2222-2222-222222220202', '11111111-1111-1111-1111-111111111102', 'Darshan Gowda', 'BATTER'),
+    ('22222222-2222-2222-2222-222222220203', '11111111-1111-1111-1111-111111111102', 'Anirudh Hegde', 'WICKET_KEEPER'),
+    ('22222222-2222-2222-2222-222222220204', '11111111-1111-1111-1111-111111111102', 'Prateek Shetty', 'BATTER'),
+    ('22222222-2222-2222-2222-222222220205', '11111111-1111-1111-1111-111111111102', 'Varun Bhat', 'ALL_ROUNDER'),
+    ('22222222-2222-2222-2222-222222220206', '11111111-1111-1111-1111-111111111102', 'Chetan Kulkarni', 'ALL_ROUNDER'),
+    ('22222222-2222-2222-2222-222222220207', '11111111-1111-1111-1111-111111111102', 'Harsha Murthy', 'ALL_ROUNDER'),
+    ('22222222-2222-2222-2222-222222220208', '11111111-1111-1111-1111-111111111102', 'Nitin Kamath', 'BOWLER'),
+    ('22222222-2222-2222-2222-222222220209', '11111111-1111-1111-1111-111111111102', 'Sujay Pai', 'BOWLER'),
+    ('22222222-2222-2222-2222-222222220210', '11111111-1111-1111-1111-111111111102', 'Vikram Alva', 'BOWLER'),
+    ('22222222-2222-2222-2222-222222220211', '11111111-1111-1111-1111-111111111102', 'Raghav Menon', 'BOWLER')
+ON CONFLICT (id) DO NOTHING;
+
+-- Permanent "demo" match (10 overs per innings)
+INSERT INTO matches (id, title, team_a_id, team_b_id, status, current_cycle, last_seq, overs_per_innings)
+VALUES (
+    'demo',
+    'Mumbai Mavericks vs Bengaluru Strikers — Live Demo',
+    '11111111-1111-1111-1111-111111111101',
+    '11111111-1111-1111-1111-111111111102',
+    'LIVE',
+    1,
+    0,
+    10
+)
+ON CONFLICT (id) DO NOTHING;
+
+-- Initial match cycle (Cycle 1)
+INSERT INTO match_cycles (id, match_id, cycle_number, status)
+VALUES (
+    '33333333-3333-3333-3333-333333333301',
+    'demo',
+    1,
+    'LIVE'
+)
+ON CONFLICT (match_id, cycle_number) DO NOTHING;
+
+-- Initial innings (Innings 1: MUM batting vs BLR bowling, with valid openers & opening bowler)
+INSERT INTO innings (
+    id,
+    match_cycle_id,
+    innings_number,
+    batting_team_id,
+    bowling_team_id,
+    total_runs,
+    wickets,
+    legal_balls,
+    striker_id,
+    non_striker_id,
+    current_bowler_id,
+    target_runs,
+    status,
+    started_at
+)
+VALUES (
+    '44444444-4444-4444-4444-444444444401',
+    '33333333-3333-3333-3333-333333333301',
+    1,
+    '11111111-1111-1111-1111-111111111101',
+    '11111111-1111-1111-1111-111111111102',
+    0,
+    0,
+    0,
+    '22222222-2222-2222-2222-222222220101',
+    '22222222-2222-2222-2222-222222220102',
+    '22222222-2222-2222-2222-222222220208',
+    NULL,
+    'IN_PROGRESS',
+    NOW()
+)
+ON CONFLICT (match_cycle_id, innings_number) DO NOTHING;
