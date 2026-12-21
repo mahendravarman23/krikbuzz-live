@@ -32,6 +32,7 @@ export interface BallEvent {
   runRate: number;
   commentary: string | null;
   createdAt: string;
+  leaderboardChanged?: boolean;
 }
 
 export interface BallReplayResponse {

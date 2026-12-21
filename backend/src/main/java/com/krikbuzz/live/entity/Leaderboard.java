@@ -93,4 +93,12 @@ public class Leaderboard {
     public Instant getUpdatedAt() {
         return updatedAt;
     }
+
+    public void recordScoredPrediction(int points) {
+        this.totalPoints += points;
+        this.predictionsCount += 1;
+        if (points == 10) {
+            this.correctPredictions += 1;
+        }
+    }
 }

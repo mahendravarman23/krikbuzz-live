@@ -149,4 +149,14 @@ public class Prediction {
     public Instant getScoredAt() {
         return scoredAt;
     }
+
+    public void markScored(int actualRuns, int awardedPoints, Instant scoredAt) {
+        if (this.status != PredictionStatus.LOCKED) {
+            throw new IllegalStateException("Only LOCKED predictions can be scored");
+        }
+        this.actualRuns = actualRuns;
+        this.awardedPoints = awardedPoints;
+        this.status = PredictionStatus.SCORED;
+        this.scoredAt = scoredAt;
+    }
 }

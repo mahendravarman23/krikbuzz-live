@@ -482,6 +482,16 @@ describe('MatchCentrePage with Native WebSocket', () => {
           ),
         );
       }
+      if (url.includes('/leaderboard')) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ matchId: 'demo', limit: 25, leaderboard: [], currentUserEntry: null }), { status: 200 }),
+        );
+      }
+      if (url.endsWith('/predictions/me')) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ matchId: 'demo', currentCycle: 1, currentInnings: 1, currentOver: 1, currentOverStarted: false, openOver: 1, predictions: [] }), { status: 200 }),
+        );
+      }
       if (url.includes('/api/matches/demo/balls')) {
         return Promise.resolve(
           new Response(JSON.stringify({ balls: [] }), { status: 200 }),
@@ -528,6 +538,16 @@ describe('MatchCentrePage with Native WebSocket', () => {
             }),
             { status: 200 },
           ),
+        );
+      }
+      if (url.includes('/leaderboard')) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ matchId: 'demo', limit: 25, leaderboard: [], currentUserEntry: null }), { status: 200 }),
+        );
+      }
+      if (url.endsWith('/predictions/me')) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ matchId: 'demo', currentCycle: 1, currentInnings: 1, currentOver: 1, currentOverStarted: false, openOver: 1, predictions: [] }), { status: 200 }),
         );
       }
       if (url.includes('/api/matches/demo/balls')) {

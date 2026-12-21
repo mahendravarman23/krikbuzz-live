@@ -2,8 +2,8 @@
 
 An AI-powered real-time cricket match centre built for a full-stack developer competition.
 
-> **Current Phase:** Phase 6 — Native WebSocket Broadcasting & Reliable Reconnection Replay.
-> Native WebSocket (`/ws?matchId=<id>&since=<seq>`), after-commit ordered dispatch (`BallBroadcastListener` + `MatchWebSocketHub`), race-condition-free replay-to-live handover, bounded per-session outbound queues, React native WebSocket client (`useLiveMatch` with exponential backoff + degraded REST fallback), and the 50-client Node.js load test (`scripts/ws-load-test.mjs`) are implemented and verified. Predictions, leaderboard scoring, chat, Gemini AI, and Redis Pub/Sub are planned for upcoming phases.
+> **Current Phase:** Phase 7 — Over Predictions & Live Leaderboard.
+> Over-by-over run-bucket predictions (`POST /api/matches/:id/predictions`, `GET /api/matches/:id/predictions/me`), atomic prediction locking (`PENDING -> LOCKED -> SCORED | VOID`), cumulative leaderboard (`GET /api/matches/:id/leaderboard`), `leaderboardChanged` WebSocket notifications, and React prediction/leaderboard UI are implemented and verified. Fan chat, Gemini AI commentary/Ask the Match, and Redis Pub/Sub are planned for upcoming phases.
 
 ## Tech Stack
 
@@ -116,7 +116,8 @@ Open `http://localhost:5173` in your browser to see the Krikbuzz Live foundation
 | Match feed, replay & simulator | **Implemented** | Self-running 2s scheduler, `GET /api/matches`, `/:id`, `/:id/balls?since=`, `POST /:id/simulate` (ADMIN) |
 | Native WebSocket (`/ws`) & replay | **Implemented** | `/ws?matchId=demo&since=<seq>`, ordered after-commit broadcast, batched replay, 50-client load test verified |
 | Live Match Centre UI | **Implemented** | Scoreboard, scorecards, recent deliveries, ball-by-ball feed, native WebSocket + exponential backoff, ADMIN simulate button |
-| Predictions, leaderboard, chat, Gemini AI, Redis | Planned (Phase 7+) | Over predictions, moderated chat, AI commentary, distributed Redis Pub/Sub |
+| Over predictions & leaderboard | **Implemented** | `POST /api/matches/:id/predictions`, `GET /predictions/me`, `GET /leaderboard`, atomic lock/score/void |
+| Fan chat, Gemini AI & Redis Pub/Sub | Planned (Phase 8+) | Moderated match chat, AI commentary, Ask the Match, distributed fan-out |
 
 ## Testing & Build Commands
 
@@ -146,3 +147,4 @@ node scripts/ws-load-test.mjs --url http://localhost:8080 --clients 50 --deliver
 - **Phase 1:** Used AI coding assistant to scaffold the Spring Boot 3.5.16 + Maven Wrapper backend, React 19 + Vite + Tailwind CSS v4 frontend, automated unit/integration tests, and architectural documentation. All generated files, configurations, and test suites were reviewed and verified locally via Maven and npm builds/tests.
 - **Phase 5:** Used AI coding assistant to build the responsive deep-navy/teal Match Centre UI (`MatchCentrePage`, `LiveScoreboard`, `RecentDeliveries`, `BattingScorecard`, `BowlingScorecard`, `BallByBallFeed`, `ConnectionStatus`, `MatchHeader`, `MatchResult`), `useLiveMatch` interim REST polling hook with `matchId:seq` deduplication and stale-snapshot protection, and Vitest + React Testing Library tests.
 - **Phase 6:** Used AI coding assistant to implement `WebSocketConfig`, `MatchHandshakeInterceptor`, `MatchWebSocketHandler`, `MatchWebSocketHub`, `WebSocketSessionClient`, `BallBroadcastListener`, frontend `matchSocket.ts` + `useLiveMatch.ts` native WebSocket client, `WebSocketIntegrationTest`, and `scripts/ws-load-test.mjs`. All tests and the 50-client load benchmark were executed locally.
+- **Phase 7:** Used AI coding assistant to implement `PredictionScoringRules`, `PredictionScoringService`, `PredictionService`, `PredictionController`, `LeaderboardService`, `LeaderboardController`, `BallResponse.leaderboardChanged`, React `PredictionCard`/`PredictionHistory`/`Leaderboard` components, and PostgreSQL concurrency + Vitest integration tests.

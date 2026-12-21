@@ -33,9 +33,14 @@ public record BallResponse(
         String overs,
         double runRate,
         String commentary,
-        Instant createdAt
+        Instant createdAt,
+        boolean leaderboardChanged
 ) {
     public static BallResponse from(Ball ball) {
+        return from(ball, false);
+    }
+
+    public static BallResponse from(Ball ball, boolean leaderboardChanged) {
         return new BallResponse(
                 "ball",
                 ball.getMatch().getId(),
@@ -59,7 +64,8 @@ public record BallResponse(
                 CricketRulesEngine.formatOvers(ball.getLegalBallsAfter()),
                 CricketRulesEngine.calculateRunRate(ball.getScoreAfter(), ball.getLegalBallsAfter()),
                 ball.getCommentary(),
-                ball.getCreatedAt()
+                ball.getCreatedAt(),
+                leaderboardChanged
         );
     }
 }

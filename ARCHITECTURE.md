@@ -81,6 +81,12 @@ ws://localhost:8080/ws?matchId=<id>&since=<seq>
 - **Protocol:** Native WebSocket (`org.springframework.web.socket.WebSocketHandler`) — **not** STOMP or Socket.IO, preserving direct compatibility with standard WebSocket clients and competition test harnesses.
 - **Always-Live Demo Match:** `matchId=demo` is reserved for the continuous live demo match.
 
+## Over Predictions & Live Leaderboard (Implemented in Phase 7)
+
+- **Prediction Window & Race Safety:** Both `PredictionService.submitPrediction` and `MatchSimulationService.simulateNextDelivery` acquire `PESSIMISTIC_WRITE` (`SELECT ... FOR UPDATE`) on the `matches` row. An over is open only when `currentOverDeliveries == 0` (meaning not even a wide or no-ball has been attempted yet). Once the first delivery starts, `PENDING` predictions for that over transition atomically to `LOCKED` (`lockPendingForOver`).
+- **Scoring Matrix & Extras:** `PredictionScoringRules` maps total over runs (including batter runs, wides, no-balls, byes, and leg-byes) to index `0` (`0-5`), `1` (`6-10`), or `2` (`11+`). Exact bucket match awards `10` pts, adjacent (`|diff| == 1`) awards `3` pts, and non-adjacent awards `0` pts.
+- **Idempotent Scoring & Incomplete-Over Policy:** When the 6th legal ball completes an over, `scoreCompletedOver` scores `LOCKED` predictions (`status -> SCORED`), updates cumulative `leaderboard` totals in the same transaction, and sets `BallResponse.leaderboardChanged = true` so connected clients refresh `GET /api/matches/:id/leaderboard` only when scores change. If an innings finishes early (all-out or target reached), `voidUnscoredForCompletedInnings` marks any remaining `PENDING` or `LOCKED` predictions `VOID` (0 points, excluded from `predictions_count`).
+
 ## Native WebSocket Hub & Reconnection Replay (Implemented in Phase 6)
 
 ```mermaid

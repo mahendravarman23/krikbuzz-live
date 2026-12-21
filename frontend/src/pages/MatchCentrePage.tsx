@@ -1,4 +1,5 @@
 import { RefreshCw } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 import { BallByBallFeed } from '../components/match/BallByBallFeed';
 import { BattingScorecard } from '../components/match/BattingScorecard';
 import { BowlingScorecard } from '../components/match/BowlingScorecard';
@@ -7,7 +8,12 @@ import { LiveScoreboard } from '../components/match/LiveScoreboard';
 import { MatchHeader } from '../components/match/MatchHeader';
 import { MatchResult } from '../components/match/MatchResult';
 import { RecentDeliveries } from '../components/match/RecentDeliveries';
+import { Leaderboard } from '../components/predictions/Leaderboard';
+import { PredictionCard } from '../components/predictions/PredictionCard';
+import { PredictionHistory } from '../components/predictions/PredictionHistory';
+import { useLeaderboard } from '../hooks/useLeaderboard';
 import { useLiveMatch } from '../hooks/useLiveMatch';
+import { usePredictions } from '../hooks/usePredictions';
 
 export function MatchCentrePage() {
   const {
@@ -20,6 +26,45 @@ export function MatchCentrePage() {
     refreshNow,
   } = useLiveMatch('demo');
 
+  const {
+    data: predictionState,
+    predictions,
+    isSubmitting,
+    submitError,
+    submit: submitPrediction,
+    refresh: refreshPredictions,
+  } = usePredictions('demo');
+
+  const {
+    entries: leaderboardEntries,
+    currentUserEntry,
+    isLoading: isLeaderboardLoading,
+    error: leaderboardError,
+    refresh: refreshLeaderboard,
+  } = useLeaderboard('demo');
+
+  const lastHandledSeqRef = useRef<number>(-1);
+  const lastOverKeyRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const latest = balls.length > 0 ? balls[balls.length - 1] : null;
+    if (!latest || latest.seq <= lastHandledSeqRef.current) {
+      return;
+    }
+    lastHandledSeqRef.current = latest.seq;
+
+    const overKey = `${latest.cycle}:${latest.innings}:${latest.over}`;
+    const overChanged = lastOverKeyRef.current !== overKey;
+    lastOverKeyRef.current = overKey;
+
+    if (latest.leaderboardChanged) {
+      void refreshLeaderboard();
+      void refreshPredictions();
+    } else if (overChanged || (latest.isLegal && latest.legalBallsAfter % 6 === 0)) {
+      void refreshPredictions();
+    }
+  }, [balls, refreshLeaderboard, refreshPredictions]);
+
   return (
     <div className="space-y-5">
       <ConnectionStatus
@@ -29,6 +74,8 @@ export function MatchCentrePage() {
         errorMessage={errorMessage}
         onRetry={() => {
           void refreshNow();
+          void refreshLeaderboard();
+          void refreshPredictions();
         }}
       />
 
@@ -96,10 +143,28 @@ export function MatchCentrePage() {
             <div className="space-y-5 lg:col-span-7">
               <BattingScorecard battingStats={match.battingStats} />
               <BowlingScorecard bowlingStats={match.bowlingStats} />
+              <BallByBallFeed balls={balls} />
             </div>
 
             <div className="space-y-5 lg:col-span-5">
-              <BallByBallFeed balls={balls} />
+              <PredictionCard
+                match={match}
+                predictionState={predictionState}
+                predictions={predictions}
+                isSubmitting={isSubmitting}
+                submitError={submitError}
+                onSubmit={submitPrediction}
+              />
+              <PredictionHistory predictions={predictions} />
+              <Leaderboard
+                entries={leaderboardEntries}
+                currentUserEntry={currentUserEntry}
+                isLoading={isLeaderboardLoading}
+                error={leaderboardError}
+                onRetry={() => {
+                  void refreshLeaderboard();
+                }}
+              />
             </div>
           </div>
         </>

@@ -15,6 +15,7 @@ import com.krikbuzz.live.repository.InningsRepository;
 import com.krikbuzz.live.repository.MatchCycleRepository;
 import com.krikbuzz.live.repository.MatchRepository;
 import com.krikbuzz.live.repository.PlayerRepository;
+import com.krikbuzz.live.service.PredictionScoringService;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,6 +39,7 @@ public class MatchSimulationService {
     private final BallOutcomeGenerator outcomeGenerator;
     private final CricketRulesEngine rulesEngine;
     private final MatchLifecycleService lifecycleService;
+    private final PredictionScoringService predictionScoringService;
     private final ApplicationEventPublisher eventPublisher;
 
     public MatchSimulationService(
@@ -49,6 +51,7 @@ public class MatchSimulationService {
             BallOutcomeGenerator outcomeGenerator,
             CricketRulesEngine rulesEngine,
             MatchLifecycleService lifecycleService,
+            PredictionScoringService predictionScoringService,
             ApplicationEventPublisher eventPublisher
     ) {
         this.matchRepository = matchRepository;
@@ -59,6 +62,7 @@ public class MatchSimulationService {
         this.outcomeGenerator = outcomeGenerator;
         this.rulesEngine = rulesEngine;
         this.lifecycleService = lifecycleService;
+        this.predictionScoringService = predictionScoringService;
         this.eventPublisher = eventPublisher;
     }
 
@@ -109,6 +113,14 @@ public class MatchSimulationService {
         long seq = match.allocateNextSeq();
         Instant now = Instant.now();
 
+        if (activeInnings.getCurrentOverDeliveries() == 0) {
+            predictionScoringService.lockPendingPredictions(
+                    activeInnings.getId(),
+                    transition.overNumber(),
+                    now
+            );
+        }
+
         Ball ball = new Ball(
                 UUID.randomUUID(),
                 match,
@@ -148,13 +160,25 @@ public class MatchSimulationService {
         );
         inningsRepository.save(activeInnings);
 
+        boolean overCompleted = outcome.legal() && (transition.legalBallsAfter() % 6 == 0);
+        boolean leaderboardChanged = false;
+        if (overCompleted) {
+            leaderboardChanged = predictionScoringService.scoreCompletedOver(
+                    match,
+                    activeInnings.getId(),
+                    transition.overNumber(),
+                    now
+            );
+        }
+
         if (transition.inningsCompleted()) {
+            predictionScoringService.voidUnscoredForCompletedInnings(activeInnings.getId());
             lifecycleService.handleInningsCompletion(match, activeCycle, activeInnings, now);
         }
 
         matchRepository.save(match);
 
-        BallResponse response = BallResponse.from(savedBall);
+        BallResponse response = BallResponse.from(savedBall, leaderboardChanged);
         eventPublisher.publishEvent(new BallCommittedEvent(match.getId(), seq, response));
         return response;
     }

@@ -1,9 +1,14 @@
 package com.krikbuzz.live;
 
 import com.krikbuzz.live.repository.BallRepository;
+import com.krikbuzz.live.repository.LeaderboardRepository;
 import com.krikbuzz.live.repository.MatchRepository;
+import com.krikbuzz.live.repository.PredictionRepository;
 import com.krikbuzz.live.repository.UserRepository;
+import com.krikbuzz.live.service.LeaderboardService;
 import com.krikbuzz.live.service.MatchQueryService;
+import com.krikbuzz.live.service.PredictionScoringService;
+import com.krikbuzz.live.service.PredictionService;
 import com.krikbuzz.live.simulator.MatchLifecycleService;
 import com.krikbuzz.live.simulator.MatchSimulationService;
 import org.junit.jupiter.api.Test;
@@ -22,11 +27,21 @@ class BackendApplicationTests {
     @MockitoBean
     private BallRepository ballRepository;
     @MockitoBean
+    private PredictionRepository predictionRepository;
+    @MockitoBean
+    private LeaderboardRepository leaderboardRepository;
+    @MockitoBean
     private MatchQueryService matchQueryService;
     @MockitoBean
     private MatchSimulationService matchSimulationService;
     @MockitoBean
     private MatchLifecycleService matchLifecycleService;
+    @MockitoBean
+    private PredictionScoringService predictionScoringService;
+    @MockitoBean
+    private PredictionService predictionService;
+    @MockitoBean
+    private LeaderboardService leaderboardService;
 
     @Test
     void contextLoads() {
