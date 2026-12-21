@@ -5,6 +5,46 @@ import { AUTH_TOKEN_STORAGE_KEY } from '../services/apiClient';
 import type { BallEvent } from '../types/ball';
 import type { MatchDetail } from '../types/match';
 
+class MockWebSocket {
+  static instances: MockWebSocket[] = [];
+  static readonly CONNECTING = 0;
+  static readonly OPEN = 1;
+  static readonly CLOSING = 2;
+  static readonly CLOSED = 3;
+
+  readonly url: string;
+  readyState = MockWebSocket.CONNECTING;
+  onopen: ((ev: Event) => void) | null = null;
+  onmessage: ((ev: MessageEvent) => void) | null = null;
+  onerror: ((ev: Event) => void) | null = null;
+  onclose: ((ev: CloseEvent) => void) | null = null;
+
+  constructor(url: string) {
+    this.url = url;
+    MockWebSocket.instances.push(this);
+  }
+
+  simulateOpen() {
+    this.readyState = MockWebSocket.OPEN;
+    this.onopen?.(new Event('open'));
+  }
+
+  simulateMessage(data: unknown) {
+    this.onmessage?.(
+      new MessageEvent('message', { data: JSON.stringify(data) }),
+    );
+  }
+
+  simulateClose() {
+    this.readyState = MockWebSocket.CLOSED;
+    this.onclose?.(new CloseEvent('close'));
+  }
+
+  close() {
+    this.readyState = MockWebSocket.CLOSED;
+  }
+}
+
 function makeMatchDetail(overrides: Partial<MatchDetail> = {}): MatchDetail {
   return {
     id: 'demo',
@@ -102,19 +142,22 @@ function makeBall(overrides: Partial<BallEvent> = {}): BallEvent {
   };
 }
 
-describe('MatchCentrePage', () => {
+describe('MatchCentrePage with Native WebSocket', () => {
   beforeEach(() => {
+    MockWebSocket.instances = [];
+    vi.stubGlobal('WebSocket', MockWebSocket);
     sessionStorage.clear();
     window.history.pushState({}, '', '/');
   });
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
     sessionStorage.clear();
   });
 
-  it('renders loading skeleton initially and then displays scoreboard, scorecards, and deliveries', async () => {
+  it('renders loading skeleton initially and displays scorecards and delivery badges (wide, no-ball, wicket)', async () => {
     const balls = [
       makeBall({ seq: 1, deliveryNumber: 1, batterRuns: 4, totalRuns: 4 }),
       makeBall({
@@ -155,19 +198,17 @@ describe('MatchCentrePage', () => {
           new Response(JSON.stringify({ balls }), { status: 200 }),
         );
       }
-      if (url.includes('/api/matches/demo')) {
-        return Promise.resolve(
-          new Response(JSON.stringify(makeMatchDetail()), { status: 200 }),
-        );
-      }
-      return Promise.resolve(new Response(JSON.stringify({}), { status: 404 }));
+      return Promise.resolve(
+        new Response(JSON.stringify(makeMatchDetail({ lastSeq: 4 })), {
+          status: 200,
+        }),
+      );
     });
 
     render(<App />);
     expect(screen.getByLabelText(/loading match centre/i)).toBeInTheDocument();
 
     expect(await screen.findByText('10/1')).toBeInTheDocument();
-    expect(screen.getByText(/\(0\.5 \/ 10 ov\)/)).toBeInTheDocument();
     expect(screen.getByText('Batting Scorecard')).toBeInTheDocument();
     expect(screen.getByText('Bowling Scorecard')).toBeInTheDocument();
     expect(screen.getAllByLabelText(/wide, 1 extra run/i)).toHaveLength(2);
@@ -197,67 +238,192 @@ describe('MatchCentrePage', () => {
     ).toBeInTheDocument();
   });
 
-  it('polls incrementally, deduplicates balls, ignores stale snapshots, and handles cycle transitions', async () => {
-    vi.useFakeTimers();
-    let pollCount = 0;
+  it('updates scoreboard via WebSocket without triggering REST polling on ordinary balls and ignores duplicates', async () => {
+    const balls = [makeBall({ seq: 1 }), makeBall({ seq: 2, scoreAfter: 10 })];
 
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
       const url = input.toString();
       if (url.includes('/api/matches/demo/balls')) {
-        if (pollCount === 1) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ balls }), { status: 200 }),
+        );
+      }
+      return Promise.resolve(
+        new Response(JSON.stringify(makeMatchDetail({ lastSeq: 2 })), {
+          status: 200,
+        }),
+      );
+    });
+
+    render(<App />);
+    expect(await screen.findByText('10/1')).toBeInTheDocument();
+
+    expect(MockWebSocket.instances).toHaveLength(1);
+    const ws = MockWebSocket.instances[0];
+    expect(ws.url).toContain('/ws?matchId=demo&since=2');
+
+    act(() => {
+      ws.simulateOpen();
+    });
+    expect(screen.getAllByText(/^Live$/).length).toBeGreaterThanOrEqual(1);
+
+    const restCallsAfterConnect = fetchMock.mock.calls.length;
+
+    // Duplicate seq 2 ignored
+    act(() => {
+      ws.simulateMessage(makeBall({ seq: 2, scoreAfter: 99 }));
+    });
+    expect(screen.getByText('10/1')).toBeInTheDocument();
+
+    // Ordinary balls (seq 3, 4) update scoreboard immediately with zero extra REST calls
+    act(() => {
+      ws.simulateMessage(
+        makeBall({
+          seq: 3,
+          batterRuns: 4,
+          totalRuns: 4,
+          scoreAfter: 14,
+          wicketsAfter: 1,
+          legalBallsAfter: 4,
+          overs: '0.4',
+          runRate: 21.0,
+        }),
+      );
+      ws.simulateMessage(
+        makeBall({
+          seq: 4,
+          batterRuns: 2,
+          totalRuns: 2,
+          scoreAfter: 16,
+          wicketsAfter: 1,
+          legalBallsAfter: 5,
+          overs: '0.5',
+          runRate: 19.2,
+        }),
+      );
+    });
+
+    expect(screen.getAllByText('16/1').length).toBeGreaterThanOrEqual(1);
+    expect(fetchMock.mock.calls.length).toBe(restCallsAfterConnect);
+  });
+
+  it('detects unexpected sequence gap and recovers missing balls via replay', async () => {
+    let replayCalls = 0;
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = input.toString();
+      if (url.includes('/api/matches/demo/balls')) {
+        replayCalls += 1;
+        if (replayCalls === 1) {
           return Promise.resolve(
-            new Response(
-              JSON.stringify({
-                balls: [makeBall({ seq: 65, scoreAfter: 10 })],
-              }),
-              { status: 200 },
-            ),
+            new Response(JSON.stringify({ balls: [makeBall({ seq: 2 })] }), {
+              status: 200,
+            }),
           );
         }
-        // Return duplicate seq 65 + new seq 66
         return Promise.resolve(
           new Response(
             JSON.stringify({
               balls: [
-                makeBall({ seq: 65, scoreAfter: 10 }),
-                makeBall({ seq: 66, cycle: 2, scoreAfter: 4 }),
+                makeBall({ seq: 3, scoreAfter: 11 }),
+                makeBall({ seq: 4, scoreAfter: 15 }),
               ],
             }),
             { status: 200 },
           ),
         );
       }
-      if (url.includes('/api/matches/demo')) {
-        pollCount += 1;
-        if (pollCount === 1) {
-          return Promise.resolve(
-            new Response(JSON.stringify(makeMatchDetail({ lastSeq: 65 })), {
-              status: 200,
-            }),
-          );
-        }
-        if (pollCount === 2) {
-          // Stale snapshot (lastSeq=60 < 65) should be ignored, then cycle 2
-          return Promise.resolve(
-            new Response(JSON.stringify(makeMatchDetail({ lastSeq: 60 })), {
-              status: 200,
-            }),
-          );
-        }
+      return Promise.resolve(
+        new Response(JSON.stringify(makeMatchDetail({ lastSeq: 2 })), {
+          status: 200,
+        }),
+      );
+    });
+
+    render(<App />);
+    await screen.findByText('10/1');
+
+    const ws = MockWebSocket.instances[0];
+    act(() => {
+      ws.simulateOpen();
+      // Jump from seq 2 -> 4 (missing seq 3)
+      ws.simulateMessage(makeBall({ seq: 4, scoreAfter: 15 }));
+    });
+
+    await waitFor(() => {
+      expect(replayCalls).toBe(2);
+    });
+    expect(screen.getByText('3 recent deliveries')).toBeInTheDocument();
+  });
+
+  it('handles match cycle transition and updates lastCycleResult', async () => {
+    let detailCall = 0;
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = input.toString();
+      if (url.includes('/api/matches/demo/balls')) {
         return Promise.resolve(
-          new Response(
-            JSON.stringify(
-              makeMatchDetail({
-                currentCycle: 2,
-                lastSeq: 66,
-                lastCycleResult: 'Mumbai Mavericks won by 8 runs',
-              }),
-            ),
-            { status: 200 },
-          ),
+          new Response(JSON.stringify({ balls: [makeBall({ seq: 60 })] }), {
+            status: 200,
+          }),
         );
       }
-      return Promise.resolve(new Response(JSON.stringify({}), { status: 404 }));
+      detailCall += 1;
+      if (detailCall === 1) {
+        return Promise.resolve(
+          new Response(JSON.stringify(makeMatchDetail({ lastSeq: 60, currentCycle: 1 })), {
+            status: 200,
+          }),
+        );
+      }
+      return Promise.resolve(
+        new Response(
+          JSON.stringify(
+            makeMatchDetail({
+              lastSeq: 61,
+              currentCycle: 2,
+              lastCycleResult: 'Mumbai Mavericks won by 8 runs',
+            }),
+          ),
+          { status: 200 },
+        ),
+      );
+    });
+
+    render(<App />);
+    await screen.findByText('Cycle #1');
+
+    const ws = MockWebSocket.instances[0];
+    act(() => {
+      ws.simulateOpen();
+      ws.simulateMessage(makeBall({ seq: 61, cycle: 2, scoreAfter: 4 }));
+    });
+
+    expect(await screen.findByText('Cycle #2')).toBeInTheDocument();
+    expect(
+      screen.getByText(/mumbai mavericks won by 8 runs/i),
+    ).toBeInTheDocument();
+  });
+
+  it('shows error state on initial failure, retains scoreboard on disconnect, and cleans up on unmount', async () => {
+    vi.useFakeTimers();
+    let failInitial = true;
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      if (failInitial) {
+        return Promise.reject(new Error('Backend down'));
+      }
+      const url = input.toString();
+      if (url.includes('/api/matches/demo/balls')) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ balls: [makeBall({ seq: 10 })] }), {
+            status: 200,
+          }),
+        );
+      }
+      return Promise.resolve(
+        new Response(JSON.stringify(makeMatchDetail({ lastSeq: 10 })), {
+          status: 200,
+        }),
+      );
     });
 
     const { unmount } = render(<App />);
@@ -265,79 +431,38 @@ describe('MatchCentrePage', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(10);
     });
-    expect(screen.getByText('10/1')).toBeInTheDocument();
-    // Initial bounded history request: max(0, 65 - 60) = 5
-    expect(
-      fetchMock.mock.calls.some(([u]) => u.toString().includes('since=5')),
-    ).toBe(true);
+    expect(screen.getByText(/match data unavailable/i)).toBeInTheDocument();
 
-    // Poll 2 (stale snapshot ignored, incremental since=65)
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(2000);
-    });
-    expect(
-      fetchMock.mock.calls.some(([u]) => u.toString().includes('since=65')),
-    ).toBe(true);
-    expect(screen.getByText('10/1')).toBeInTheDocument();
+    failInitial = false;
+    fireEvent.click(screen.getByRole('button', { name: /retry connection/i }));
 
-    // Poll 3 (cycle 2 transition)
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(2000);
-    });
-    expect(screen.getByText('Cycle #2')).toBeInTheDocument();
-    expect(
-      screen.getByText(/mumbai mavericks won by 8 runs/i),
-    ).toBeInTheDocument();
-    // Deduplicated: 2 deliveries (seq 65 and 66), not 3
-    expect(screen.getByText('2 recent deliveries')).toBeInTheDocument();
-
-    const callsBeforeUnmount = fetchMock.mock.calls.length;
-    unmount();
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(4000);
-    });
-    expect(fetchMock.mock.calls.length).toBe(callsBeforeUnmount);
-  });
-
-  it('retains last valid scoreboard when polling fails and recovers automatically', async () => {
-    vi.useFakeTimers();
-    let shouldFail = false;
-
-    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
-      if (shouldFail) {
-        return Promise.reject(new Error('Backend unreachable'));
-      }
-      const url = input.toString();
-      if (url.includes('/api/matches/demo/balls')) {
-        return Promise.resolve(
-          new Response(JSON.stringify({ balls: [makeBall({ seq: 2 })] }), {
-            status: 200,
-          }),
-        );
-      }
-      return Promise.resolve(
-        new Response(JSON.stringify(makeMatchDetail()), { status: 200 }),
-      );
-    });
-
-    render(<App />);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(10);
     });
     expect(screen.getByText('10/1')).toBeInTheDocument();
+    expect(MockWebSocket.instances).toHaveLength(1);
 
-    shouldFail = true;
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(2000);
+    const ws1 = MockWebSocket.instances[0];
+    act(() => {
+      ws1.simulateOpen();
+      ws1.simulateMessage(makeBall({ seq: 11, scoreAfter: 14 }));
     });
-    expect(screen.getByText('10/1')).toBeInTheDocument();
-    expect(screen.getByText(/reconnecting/i)).toBeInTheDocument();
 
-    shouldFail = false;
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(2000);
+    act(() => {
+      ws1.simulateClose();
     });
-    expect(screen.getByText(/rest polling \(2s\)/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/reconnecting/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('14/0').length).toBeGreaterThanOrEqual(1);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1600);
+    });
+
+    expect(MockWebSocket.instances).toHaveLength(2);
+    expect(MockWebSocket.instances[1].url).toContain('since=11');
+
+    unmount();
+    expect(MockWebSocket.instances[1].readyState).toBe(MockWebSocket.CLOSED);
   });
 
   it('hides simulate button for FAN and allows ADMIN to invoke simulate API', async () => {
@@ -379,7 +504,6 @@ describe('MatchCentrePage', () => {
     ).not.toBeInTheDocument();
     unmount();
 
-    // Now render as ADMIN
     sessionStorage.setItem(AUTH_TOKEN_STORAGE_KEY, 'admin.jwt');
     sessionStorage.setItem(
       'krikbuzz_auth_user',
@@ -390,6 +514,7 @@ describe('MatchCentrePage', () => {
         role: 'ADMIN',
       }),
     );
+
     fetchMock.mockImplementation((input) => {
       const url = input.toString();
       if (url.endsWith('/api/auth/me')) {

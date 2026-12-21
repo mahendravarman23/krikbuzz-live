@@ -2,8 +2,8 @@
 
 An AI-powered real-time cricket match centre built for a full-stack developer competition.
 
-> **Current Phase:** Phase 5 — Live Scoreboard & Ball-by-Ball Match Centre.
-> The responsive Match Centre dashboard (`MatchCentrePage`) displays live scoreboard, chase calculator, striker/non-striker/bowler cards, recent deliveries, batting & bowling scorecards, rule-based ball-by-ball feed, and ADMIN-only `Simulate next ball` control using interim 2-second REST polling. Native WebSocket hub (`/ws`), predictions, chat, and Gemini AI are planned for Phase 6+.
+> **Current Phase:** Phase 6 — Native WebSocket Broadcasting & Reliable Reconnection Replay.
+> Native WebSocket (`/ws?matchId=<id>&since=<seq>`), after-commit ordered dispatch (`BallBroadcastListener` + `MatchWebSocketHub`), race-condition-free replay-to-live handover, bounded per-session outbound queues, React native WebSocket client (`useLiveMatch` with exponential backoff + degraded REST fallback), and the 50-client Node.js load test (`scripts/ws-load-test.mjs`) are implemented and verified. Predictions, leaderboard scoring, chat, Gemini AI, and Redis Pub/Sub are planned for upcoming phases.
 
 ## Tech Stack
 
@@ -57,6 +57,7 @@ Copy `.env.example` to `.env` at the repository root (never commit `.env`):
 | `GEMINI_API_KEY` | Google Gemini API key *(Phase 3+)* | *(your API key)* |
 | `REDIS_URL` | Redis Pub/Sub URL *(later phase)* | `redis://localhost:6379` |
 | `VITE_API_BASE_URL` | Backend base URL for Vite frontend | `http://localhost:8080` |
+| `VITE_WS_BASE_URL` | Native WebSocket base URL (`ws://` local, `wss://` prod) | `ws://localhost:8080` |
 
 ### How Environment Variables Are Loaded on Windows (PowerShell 5.1)
 
@@ -113,8 +114,9 @@ Open `http://localhost:5173` in your browser to see the Krikbuzz Live foundation
 | Auth (`signup`, `login`, `me`, JWT, RBAC) | **Implemented** | HS256 JWT, BCrypt (work factor 12), DB-backed `FAN` / `ADMIN` roles, `/login` & `/signup` UI |
 | Admin provisioning | **Implemented** | Env-based `AdminInitializer` (idempotent, never promotes `FAN`) |
 | Match feed, replay & simulator | **Implemented** | Self-running 2s scheduler, `GET /api/matches`, `/:id`, `/:id/balls?since=`, `POST /:id/simulate` (ADMIN) |
-| Live Match Centre UI | **Implemented** | Scoreboard, scorecards, recent deliveries, ball-by-ball feed, 2s interim REST polling, ADMIN simulate button |
-| WebSocket hub, predictions, chat, Gemini AI | Planned (Phase 6+) | `/ws?matchId=demo&since=<seq>`, over predictions, moderated chat, AI commentary |
+| Native WebSocket (`/ws`) & replay | **Implemented** | `/ws?matchId=demo&since=<seq>`, ordered after-commit broadcast, batched replay, 50-client load test verified |
+| Live Match Centre UI | **Implemented** | Scoreboard, scorecards, recent deliveries, ball-by-ball feed, native WebSocket + exponential backoff, ADMIN simulate button |
+| Predictions, leaderboard, chat, Gemini AI, Redis | Planned (Phase 7+) | Over predictions, moderated chat, AI commentary, distributed Redis Pub/Sub |
 
 ## Testing & Build Commands
 
@@ -133,7 +135,14 @@ npm run test
 npm run build
 ```
 
+### 50-Client WebSocket Load & Reconnect Test
+```powershell
+node scripts/ws-load-test.mjs --url http://localhost:8080 --clients 50 --deliveries 20
+```
+- **Local Benchmark (50 clients × 20 deliveries):** `1000/1000` receipts, `0` missing, `0` duplicates, `0` out-of-order, `p50=12ms`, `p95=23ms`, `p99=52ms`, `max=52ms`, `0` deliveries `>1000ms`. Reconnect test (`5/5` clients): `0` missing, `0` duplicates, `0` out-of-order.
+
 ## AI Usage Log
 
 - **Phase 1:** Used AI coding assistant to scaffold the Spring Boot 3.5.16 + Maven Wrapper backend, React 19 + Vite + Tailwind CSS v4 frontend, automated unit/integration tests, and architectural documentation. All generated files, configurations, and test suites were reviewed and verified locally via Maven and npm builds/tests.
 - **Phase 5:** Used AI coding assistant to build the responsive deep-navy/teal Match Centre UI (`MatchCentrePage`, `LiveScoreboard`, `RecentDeliveries`, `BattingScorecard`, `BowlingScorecard`, `BallByBallFeed`, `ConnectionStatus`, `MatchHeader`, `MatchResult`), `useLiveMatch` interim REST polling hook with `matchId:seq` deduplication and stale-snapshot protection, and Vitest + React Testing Library tests.
+- **Phase 6:** Used AI coding assistant to implement `WebSocketConfig`, `MatchHandshakeInterceptor`, `MatchWebSocketHandler`, `MatchWebSocketHub`, `WebSocketSessionClient`, `BallBroadcastListener`, frontend `matchSocket.ts` + `useLiveMatch.ts` native WebSocket client, `WebSocketIntegrationTest`, and `scripts/ws-load-test.mjs`. All tests and the 50-client load benchmark were executed locally.

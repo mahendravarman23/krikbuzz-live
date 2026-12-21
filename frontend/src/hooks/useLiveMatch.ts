@@ -2,11 +2,17 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchBallsSince, fetchMatchDetail } from '../services/matchService';
 import type { BallEvent } from '../types/ball';
 import type { MatchDetail } from '../types/match';
+import {
+  buildMatchWebSocketUrl,
+  parseBallMessage,
+} from '../websocket/matchSocket';
 
 export type MatchConnectionState =
-  | 'loading'
-  | 'live_polling'
+  | 'connecting'
+  | 'synchronizing'
+  | 'live'
   | 'reconnecting'
+  | 'offline'
   | 'error';
 
 export interface UseLiveMatchResult {
@@ -14,14 +20,33 @@ export interface UseLiveMatchResult {
   balls: BallEvent[];
   connectionState: MatchConnectionState;
   isStale: boolean;
+  isFallbackPolling: boolean;
   lastUpdatedAt: Date | null;
   errorMessage: string | null;
   refreshNow: () => Promise<void>;
 }
 
-const POLL_INTERVAL_MS = 2000;
 const INITIAL_HISTORY_WINDOW = 60;
 const MAX_RETAINED_BALLS = 120;
+const BASE_RECONNECT_DELAY_MS = 1000;
+const MAX_RECONNECT_DELAY_MS = 15000;
+const FALLBACK_POLL_INTERVAL_MS = 4000;
+
+function isValidMatchDetail(data: unknown): data is MatchDetail {
+  if (!data || typeof data !== 'object') {
+    return false;
+  }
+  const candidate = data as Partial<MatchDetail>;
+  return (
+    typeof candidate.id === 'string' &&
+    typeof candidate.title === 'string' &&
+    typeof candidate.currentCycle === 'number' &&
+    typeof candidate.lastSeq === 'number' &&
+    typeof candidate.oversPerInnings === 'number' &&
+    Array.isArray(candidate.battingStats) &&
+    Array.isArray(candidate.bowlingStats)
+  );
+}
 
 function mergeBalls(existing: BallEvent[], incoming: BallEvent[]): BallEvent[] {
   if (incoming.length === 0) {
@@ -41,68 +66,126 @@ function mergeBalls(existing: BallEvent[], incoming: BallEvent[]): BallEvent[] {
   return sorted;
 }
 
-function isValidMatchDetail(data: unknown): data is MatchDetail {
-  if (!data || typeof data !== 'object') {
-    return false;
+function applyBallToMatchSnapshot(
+  prev: MatchDetail | null,
+  ball: BallEvent,
+): MatchDetail | null {
+  if (!prev || ball.matchId !== prev.id) {
+    return prev;
   }
-  const candidate = data as Partial<MatchDetail>;
-  return (
-    typeof candidate.id === 'string' &&
-    typeof candidate.title === 'string' &&
-    typeof candidate.currentCycle === 'number' &&
-    typeof candidate.lastSeq === 'number' &&
-    typeof candidate.oversPerInnings === 'number' &&
-    candidate.teamA !== undefined &&
-    candidate.teamB !== undefined
+  if (ball.seq <= prev.lastSeq && ball.cycle === prev.currentCycle) {
+    return prev;
+  }
+  const innings = prev.currentInnings;
+  if (
+    !innings ||
+    ball.cycle !== prev.currentCycle ||
+    ball.innings !== innings.inningsNumber
+  ) {
+    return {
+      ...prev,
+      lastSeq: Math.max(prev.lastSeq, ball.seq),
+    };
+  }
+
+  return {
+    ...prev,
+    lastSeq: Math.max(prev.lastSeq, ball.seq),
+    currentInnings: {
+      ...innings,
+      totalRuns: ball.scoreAfter,
+      wickets: ball.wicketsAfter,
+      legalBalls: ball.legalBallsAfter,
+      overs: ball.overs,
+      runRate: ball.runRate,
+    },
+  };
+}
+
+function computeReconnectDelayMs(attempt: number): number {
+  const exponential = Math.min(
+    MAX_RECONNECT_DELAY_MS,
+    BASE_RECONNECT_DELAY_MS * Math.pow(2, Math.min(attempt, 4)),
   );
+  const jitter = Math.floor(Math.random() * 400);
+  return exponential + jitter;
 }
 
 /**
- * Interim REST polling hook for Phase 5.
- * Structured so Phase 6 can replace polling with native WebSocket delivery
- * without rewriting dashboard components.
+ * Native WebSocket live match hook with REST initial snapshot,
+ * contiguous sequence tracking, exponential-backoff reconnect, and degraded REST fallback.
  */
 export function useLiveMatch(matchId: string): UseLiveMatchResult {
   const [match, setMatch] = useState<MatchDetail | null>(null);
   const [balls, setBalls] = useState<BallEvent[]>([]);
   const [connectionState, setConnectionState] =
-    useState<MatchConnectionState>('loading');
+    useState<MatchConnectionState>('connecting');
   const [isStale, setIsStale] = useState<boolean>(false);
+  const [isFallbackPolling, setIsFallbackPolling] = useState<boolean>(false);
   const [lastUpdatedAt, setLastUpdatedAt] = useState<Date | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const mountedRef = useRef<boolean>(true);
-  const inFlightRef = useRef<boolean>(false);
+  const socketRef = useRef<WebSocket | null>(null);
+  const reconnectTimerRef = useRef<number | null>(null);
+  const fallbackTimerRef = useRef<number | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
-  const timeoutRef = useRef<number | null>(null);
-  const requestEpochRef = useRef<number>(0);
+  const resyncInFlightRef = useRef<boolean>(false);
 
-  // Separate cursors for scoreboard snapshot vs. confirmed ball history
   const snapshotLastSeqRef = useRef<number>(-1);
-  const ballCursorRef = useRef<number | null>(null);
+  const lastContiguousSeqRef = useRef<number>(0);
   const currentCycleRef = useRef<number | null>(null);
+  const currentInningsRef = useRef<number | null>(null);
+  const seenSeqsRef = useRef<Set<number>>(new Set());
+  const reconnectAttemptRef = useRef<number>(0);
   const hasLoadedOnceRef = useRef<boolean>(false);
 
-  const executePoll = useCallback(async () => {
-    if (!mountedRef.current || inFlightRef.current) {
+  const clearTimers = useCallback(() => {
+    if (reconnectTimerRef.current !== null) {
+      window.clearTimeout(reconnectTimerRef.current);
+      reconnectTimerRef.current = null;
+    }
+    if (fallbackTimerRef.current !== null) {
+      window.clearInterval(fallbackTimerRef.current);
+      fallbackTimerRef.current = null;
+    }
+    setIsFallbackPolling(false);
+  }, []);
+
+  const closeActiveSocket = useCallback(() => {
+    const ws = socketRef.current;
+    if (ws) {
+      socketRef.current = null;
+      ws.onopen = null;
+      ws.onmessage = null;
+      ws.onerror = null;
+      ws.onclose = null;
+      if (
+        ws.readyState === WebSocket.OPEN ||
+        ws.readyState === WebSocket.CONNECTING
+      ) {
+        ws.close();
+      }
+    }
+  }, []);
+
+  const syncSnapshot = useCallback(async () => {
+    if (!mountedRef.current || resyncInFlightRef.current) {
       return;
     }
-
-    inFlightRef.current = true;
-    const epoch = ++requestEpochRef.current;
+    resyncInFlightRef.current = true;
     const controller = new AbortController();
     abortControllerRef.current = controller;
 
     try {
       const detail = await fetchMatchDetail(matchId, controller.signal);
-      if (!mountedRef.current || epoch !== requestEpochRef.current) {
+      if (!mountedRef.current) {
         return;
       }
       if (!isValidMatchDetail(detail)) {
         throw new Error('Received invalid match payload from backend.');
       }
 
-      // Guard against stale/out-of-order snapshot responses
       const isNewerCycle =
         currentCycleRef.current !== null &&
         detail.currentCycle > currentCycleRef.current;
@@ -112,50 +195,248 @@ export function useLiveMatch(matchId: string): UseLiveMatchResult {
       if (!isStaleSnapshot) {
         snapshotLastSeqRef.current = detail.lastSeq;
         currentCycleRef.current = detail.currentCycle;
+        currentInningsRef.current = detail.currentInnings?.inningsNumber ?? null;
         setMatch(detail);
       }
+      setLastUpdatedAt(new Date());
+    } catch {
+      // Ignore transient resync failure; primary socket or reconnect handles recovery
+    } finally {
+      if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null;
+      }
+      resyncInFlightRef.current = false;
+    }
+  }, [matchId]);
 
-      // Determine safe replay cursor: bounded window on initial load, incremental thereafter
-      const sinceCursor =
-        ballCursorRef.current === null
-          ? Math.max(0, detail.lastSeq - INITIAL_HISTORY_WINDOW)
-          : ballCursorRef.current;
+  const startFallbackPolling = useCallback(() => {
+    if (fallbackTimerRef.current !== null || !mountedRef.current) {
+      return;
+    }
+    setIsFallbackPolling(true);
+    fallbackTimerRef.current = window.setInterval(async () => {
+      if (!mountedRef.current || socketRef.current?.readyState === WebSocket.OPEN) {
+        return;
+      }
+      try {
+        const detail = await fetchMatchDetail(matchId);
+        const replay = await fetchBallsSince(matchId, lastContiguousSeqRef.current);
+        if (!mountedRef.current) {
+          return;
+        }
+        const incoming = Array.isArray(replay?.balls) ? replay.balls : [];
+        if (incoming.length > 0) {
+          for (const b of incoming) {
+            seenSeqsRef.current.add(b.seq);
+            if (b.seq > lastContiguousSeqRef.current) {
+              lastContiguousSeqRef.current = b.seq;
+            }
+          }
+          setBalls((prev) => mergeBalls(prev, incoming));
+        }
+        snapshotLastSeqRef.current = Math.max(snapshotLastSeqRef.current, detail.lastSeq);
+        currentCycleRef.current = detail.currentCycle;
+        currentInningsRef.current = detail.currentInnings?.inningsNumber ?? null;
+        setMatch(detail);
+        setLastUpdatedAt(new Date());
+      } catch {
+        // Keep last valid state
+      }
+    }, FALLBACK_POLL_INTERVAL_MS);
+  }, [matchId]);
 
-      const replay = await fetchBallsSince(
-        matchId,
-        sinceCursor,
-        controller.signal,
-      );
-      if (!mountedRef.current || epoch !== requestEpochRef.current) {
+  const connectSocket = useCallback(
+    (sinceSeq: number) => {
+      if (!mountedRef.current) {
+        return;
+      }
+      if (
+        socketRef.current &&
+        (socketRef.current.readyState === WebSocket.OPEN ||
+          socketRef.current.readyState === WebSocket.CONNECTING)
+      ) {
         return;
       }
 
-      const incoming = Array.isArray(replay?.balls) ? replay.balls : [];
-      if (incoming.length > 0) {
-        const maxReceivedSeq = incoming.reduce(
-          (max, b) => (b.seq > max ? b.seq : max),
-          sinceCursor,
-        );
-        ballCursorRef.current =
-          ballCursorRef.current === null
-            ? maxReceivedSeq
-            : Math.max(ballCursorRef.current, maxReceivedSeq);
-        setBalls((prev) => mergeBalls(prev, incoming));
-      } else if (ballCursorRef.current === null) {
-        ballCursorRef.current = sinceCursor;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        setConnectionState('offline');
+        setIsStale(hasLoadedOnceRef.current);
+        return;
       }
 
+      setConnectionState(
+        hasLoadedOnceRef.current ? 'synchronizing' : 'connecting',
+      );
+
+      const url = buildMatchWebSocketUrl(matchId, sinceSeq);
+      const ws = new WebSocket(url);
+      socketRef.current = ws;
+
+      ws.onopen = () => {
+        if (!mountedRef.current || socketRef.current !== ws) {
+          return;
+        }
+        reconnectAttemptRef.current = 0;
+        clearTimers();
+        setIsStale(false);
+        setErrorMessage(null);
+        setConnectionState('live');
+        setLastUpdatedAt(new Date());
+      };
+
+      ws.onmessage = (event) => {
+        if (!mountedRef.current || socketRef.current !== ws) {
+          return;
+        }
+        const ball = parseBallMessage(String(event.data));
+        if (!ball || ball.matchId !== matchId) {
+          return;
+        }
+
+        // Deduplicate repeated sequences
+        if (
+          ball.seq <= lastContiguousSeqRef.current ||
+          seenSeqsRef.current.has(ball.seq)
+        ) {
+          // Allow commentary enrichment updates without duplicating
+          setBalls((prev) => mergeBalls(prev, [ball]));
+          return;
+        }
+
+        // Detect unexpected sequence gap and recover via replay
+        if (
+          lastContiguousSeqRef.current > 0 &&
+          ball.seq > lastContiguousSeqRef.current + 1
+        ) {
+          const gapCursor = lastContiguousSeqRef.current;
+          void fetchBallsSince(matchId, gapCursor).then((replay) => {
+            if (!mountedRef.current) {
+              return;
+            }
+            const recovered = Array.isArray(replay?.balls) ? replay.balls : [];
+            for (const item of recovered) {
+              seenSeqsRef.current.add(item.seq);
+              if (item.seq === lastContiguousSeqRef.current + 1) {
+                lastContiguousSeqRef.current = item.seq;
+              }
+            }
+            setBalls((prev) => mergeBalls(prev, recovered));
+            void syncSnapshot();
+          });
+          return;
+        }
+
+        seenSeqsRef.current.add(ball.seq);
+        lastContiguousSeqRef.current = ball.seq;
+        setBalls((prev) => mergeBalls(prev, [ball]));
+        setLastUpdatedAt(new Date());
+
+        const cycleChanged =
+          currentCycleRef.current !== null &&
+          ball.cycle !== currentCycleRef.current;
+        const inningsChanged =
+          currentInningsRef.current !== null &&
+          ball.innings !== currentInningsRef.current;
+
+        setMatch((prev) => applyBallToMatchSnapshot(prev, ball));
+
+        // Sync full player stats / cycle results when cycle, innings, wicket, or over boundary occurs
+        if (
+          cycleChanged ||
+          inningsChanged ||
+          ball.isWicket ||
+          (ball.isLegal && ball.legalBallsAfter % 6 === 0) ||
+          ball.seq === 1
+        ) {
+          void syncSnapshot();
+        }
+      };
+
+      ws.onerror = () => {
+        // onclose always follows onerror in browsers; handled there
+      };
+
+      ws.onclose = () => {
+        if (!mountedRef.current || socketRef.current !== ws) {
+          return;
+        }
+        socketRef.current = null;
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          setConnectionState('offline');
+          setIsStale(hasLoadedOnceRef.current);
+          return;
+        }
+
+        setIsStale(hasLoadedOnceRef.current);
+        setConnectionState('reconnecting');
+        startFallbackPolling();
+
+        const delay = computeReconnectDelayMs(reconnectAttemptRef.current++);
+        reconnectTimerRef.current = window.setTimeout(() => {
+          reconnectTimerRef.current = null;
+          connectSocket(lastContiguousSeqRef.current);
+        }, delay);
+      };
+    },
+    [matchId, clearTimers, startFallbackPolling, syncSnapshot],
+  );
+
+  const initializeAndConnect = useCallback(async () => {
+    if (!mountedRef.current) {
+      return;
+    }
+    clearTimers();
+    closeActiveSocket();
+    setConnectionState(hasLoadedOnceRef.current ? 'synchronizing' : 'connecting');
+    setErrorMessage(null);
+
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
+    try {
+      const detail = await fetchMatchDetail(matchId, controller.signal);
+      if (!mountedRef.current) {
+        return;
+      }
+      if (!isValidMatchDetail(detail)) {
+        throw new Error('Received invalid match payload from backend.');
+      }
+
+      const sinceWindow = Math.max(0, detail.lastSeq - INITIAL_HISTORY_WINDOW);
+      const replay = await fetchBallsSince(
+        matchId,
+        sinceWindow,
+        controller.signal,
+      );
+      if (!mountedRef.current) {
+        return;
+      }
+
+      const initialBalls = Array.isArray(replay?.balls) ? replay.balls : [];
+      seenSeqsRef.current = new Set(initialBalls.map((b) => b.seq));
+      const contiguousCursor =
+        initialBalls.length > 0
+          ? initialBalls[initialBalls.length - 1].seq
+          : detail.lastSeq;
+
+      snapshotLastSeqRef.current = detail.lastSeq;
+      currentCycleRef.current = detail.currentCycle;
+      currentInningsRef.current = detail.currentInnings?.inningsNumber ?? null;
+      lastContiguousSeqRef.current = contiguousCursor;
       hasLoadedOnceRef.current = true;
-      setIsStale(false);
-      setErrorMessage(null);
+
+      setMatch(detail);
+      setBalls(mergeBalls([], initialBalls));
       setLastUpdatedAt(new Date());
-      setConnectionState('live_polling');
+      setIsStale(false);
+
+      connectSocket(contiguousCursor);
     } catch (err) {
       if (controller.signal.aborted || !mountedRef.current) {
         return;
       }
       const message =
-        err instanceof Error ? err.message : 'Unable to reach match server.';
+        err instanceof Error ? err.message : 'Unable to connect to match server.';
       setErrorMessage(message);
       if (hasLoadedOnceRef.current) {
         setIsStale(true);
@@ -167,58 +448,62 @@ export function useLiveMatch(matchId: string): UseLiveMatchResult {
       if (abortControllerRef.current === controller) {
         abortControllerRef.current = null;
       }
-      inFlightRef.current = false;
     }
-  }, [matchId]);
+  }, [matchId, clearTimers, closeActiveSocket, connectSocket]);
 
   useEffect(() => {
     mountedRef.current = true;
     snapshotLastSeqRef.current = -1;
-    ballCursorRef.current = null;
+    lastContiguousSeqRef.current = 0;
     currentCycleRef.current = null;
+    currentInningsRef.current = null;
+    seenSeqsRef.current.clear();
+    reconnectAttemptRef.current = 0;
     hasLoadedOnceRef.current = false;
-    setMatch(null);
-    setBalls([]);
-    setConnectionState('loading');
-    setIsStale(false);
-    setErrorMessage(null);
 
-    let cancelled = false;
+    void initializeAndConnect();
 
-    async function loop() {
-      await executePoll();
-      if (!cancelled && mountedRef.current) {
-        timeoutRef.current = window.setTimeout(() => {
-          void loop();
-        }, POLL_INTERVAL_MS);
-      }
-    }
+    const handleOnline = () => {
+      if (!mountedRef.current) return;
+      reconnectAttemptRef.current = 0;
+      clearTimers();
+      connectSocket(lastContiguousSeqRef.current);
+    };
 
-    void loop();
+    const handleOffline = () => {
+      if (!mountedRef.current) return;
+      clearTimers();
+      closeActiveSocket();
+      setConnectionState('offline');
+      setIsStale(hasLoadedOnceRef.current);
+    };
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
 
     return () => {
-      cancelled = true;
       mountedRef.current = false;
-      if (timeoutRef.current !== null) {
-        window.clearTimeout(timeoutRef.current);
-        timeoutRef.current = null;
-      }
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+      clearTimers();
+      closeActiveSocket();
       if (abortControllerRef.current) {
         abortControllerRef.current.abort();
         abortControllerRef.current = null;
       }
     };
-  }, [executePoll]);
+  }, [initializeAndConnect, clearTimers, closeActiveSocket, connectSocket]);
 
   const refreshNow = useCallback(async () => {
-    await executePoll();
-  }, [executePoll]);
+    await initializeAndConnect();
+  }, [initializeAndConnect]);
 
   return {
     match,
     balls,
     connectionState,
     isStale,
+    isFallbackPolling,
     lastUpdatedAt,
     errorMessage,
     refreshNow,

@@ -32,7 +32,7 @@ export function MatchCentrePage() {
         }}
       />
 
-      {connectionState === 'loading' && !match && (
+      {connectionState === 'connecting' && !match && (
         <div
           aria-label="Loading match centre"
           className="space-y-4 animate-pulse"
@@ -72,7 +72,11 @@ export function MatchCentrePage() {
           <MatchHeader
             match={match}
             isStale={isStale}
-            onSimulated={refreshNow}
+            onSimulated={
+              connectionState === 'live'
+                ? async () => {}
+                : refreshNow
+            }
           />
 
           <MatchResult

@@ -15,6 +15,24 @@ public interface BallRepository extends JpaRepository<Ball, UUID> {
 
     @Query("""
             SELECT b FROM Ball b
+            JOIN FETCH b.match
+            JOIN FETCH b.matchCycle
+            JOIN FETCH b.innings
+            JOIN FETCH b.batter
+            JOIN FETCH b.bowler
+            WHERE b.match.id = :matchId AND b.seq > :sinceSeq AND b.seq <= :maxSeq
+            ORDER BY b.seq ASC
+            """)
+    List<Ball> findReplayBallsRange(
+            @Param("matchId") String matchId,
+            @Param("sinceSeq") long sinceSeq,
+            @Param("maxSeq") long maxSeq,
+            Pageable pageable
+    );
+
+    @Query("""
+            SELECT b FROM Ball b
+            JOIN FETCH b.match
             JOIN FETCH b.matchCycle
             JOIN FETCH b.innings
             JOIN FETCH b.batter

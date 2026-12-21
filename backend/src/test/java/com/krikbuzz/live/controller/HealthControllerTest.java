@@ -1,5 +1,7 @@
 package com.krikbuzz.live.controller;
 
+import com.krikbuzz.live.repository.BallRepository;
+import com.krikbuzz.live.repository.MatchRepository;
 import com.krikbuzz.live.repository.UserRepository;
 import com.krikbuzz.live.service.MatchQueryService;
 import com.krikbuzz.live.simulator.MatchLifecycleService;
@@ -29,6 +31,10 @@ class HealthControllerTest {
 
     @MockitoBean
     private UserRepository userRepository;
+    @MockitoBean
+    private MatchRepository matchRepository;
+    @MockitoBean
+    private BallRepository ballRepository;
     @MockitoBean
     private MatchQueryService matchQueryService;
     @MockitoBean

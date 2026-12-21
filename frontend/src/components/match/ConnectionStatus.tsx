@@ -30,11 +30,11 @@ export function ConnectionStatus({
       className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-[#0b1324] px-4 py-2.5 text-xs sm:text-sm"
     >
       <div className="flex items-center gap-2.5">
-        {connectionState === 'live_polling' && !isStale && (
+        {connectionState === 'live' && !isStale && (
           <>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-500/15 px-2.5 py-0.5 font-semibold text-teal-300 ring-1 ring-teal-500/30">
               <Wifi className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>REST Polling (2s)</span>
+              <span>Live</span>
             </span>
             {formattedTime && (
               <span className="text-slate-400">Updated {formattedTime}</span>
@@ -42,20 +42,36 @@ export function ConnectionStatus({
           </>
         )}
 
-        {connectionState === 'loading' && (
+        {(connectionState === 'connecting' ||
+          connectionState === 'synchronizing') && (
           <span className="inline-flex items-center gap-1.5 font-medium text-slate-300">
-            <RefreshCw className="h-3.5 w-3.5 animate-spin text-teal-400" aria-hidden="true" />
-            <span>Connecting to match centre...</span>
+            <RefreshCw
+              className="h-3.5 w-3.5 animate-spin text-teal-400"
+              aria-hidden="true"
+            />
+            <span>
+              {connectionState === 'synchronizing'
+                ? 'Synchronizing match stream...'
+                : 'Connecting to match centre...'}
+            </span>
           </span>
         )}
 
         {(connectionState === 'reconnecting' || isStale) &&
-          connectionState !== 'error' && (
+          connectionState !== 'error' &&
+          connectionState !== 'offline' && (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-2.5 py-0.5 font-medium text-amber-200 ring-1 ring-amber-500/30">
               <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Reconnecting — showing last confirmed data</span>
             </span>
           )}
+
+        {connectionState === 'offline' && (
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-800 px-2.5 py-0.5 font-medium text-slate-300 ring-1 ring-slate-700">
+            <WifiOff className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+            <span>Offline — waiting for network</span>
+          </span>
+        )}
 
         {connectionState === 'error' && (
           <span className="inline-flex items-center gap-1.5 font-medium text-rose-300">
@@ -65,7 +81,10 @@ export function ConnectionStatus({
         )}
       </div>
 
-      {(connectionState === 'error' || connectionState === 'reconnecting' || isStale) && (
+      {(connectionState === 'error' ||
+        connectionState === 'reconnecting' ||
+        connectionState === 'offline' ||
+        isStale) && (
         <button
           type="button"
           onClick={onRetry}

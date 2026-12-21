@@ -33,3 +33,9 @@ app:
     enabled: ${SIMULATOR_ENABLED:true}
     interval-ms: ${SIMULATOR_INTERVAL_MS:2000}
     match-id: ${SIMULATOR_MATCH_ID:demo}
+  websocket:
+    outbound-queue-capacity: ${WS_OUTBOUND_QUEUE_CAPACITY:256}
+    replay-batch-size: ${WS_REPLAY_BATCH_SIZE:200}
+    send-time-limit-ms: ${WS_SEND_TIME_LIMIT_MS:2000}
+    max-text-message-buffer-size: ${WS_MAX_BUFFER_SIZE:65536}
+    writer-threads: ${WS_WRITER_THREADS:8}

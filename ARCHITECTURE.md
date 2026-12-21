@@ -81,7 +81,35 @@ ws://localhost:8080/ws?matchId=<id>&since=<seq>
 - **Protocol:** Native WebSocket (`org.springframework.web.socket.WebSocketHandler`) — **not** STOMP or Socket.IO, preserving direct compatibility with standard WebSocket clients and competition test harnesses.
 - **Always-Live Demo Match:** `matchId=demo` is reserved for the continuous live demo match.
 
-## Frontend Match Centre & Interim REST Polling (Implemented in Phase 5)
+## Native WebSocket Hub & Reconnection Replay (Implemented in Phase 6)
+
+```mermaid
+flowchart LR
+    Sim["MatchSimulationService (@Transactional)"]
+    Listener["BallBroadcastListener (@TransactionalEventListener AFTER_COMMIT)"]
+    Hub["MatchWebSocketHub (Per-Match Ordered Dispatcher)"]
+    DB["PostgreSQL (balls)"]
+    Writer["WebSocketSessionClient (Bounded Queue + Serial Writer)"]
+    Client["React useLiveMatch / Node.js Client"]
+
+    Sim -- "BallCommittedEvent" --> Listener
+    Listener -- "Async notify" --> Hub
+    Hub -- "Batched replay / gap recovery" --> DB
+    Hub -- "Single serialized JSON per ball" --> Writer
+    Writer -- "WS /ws?matchId=demo&since=seq" --> Client
+```
+
+- **After-Commit Ordered Dispatch:** `BallBroadcastListener` triggers `MatchWebSocketHub.notifyBallCommittedAsync` strictly `AFTER_COMMIT` so rolled-back transactions never broadcast and DB transactions never wait on socket I/O. Per-match `contiguousBroadcastSeq` guarantees contiguous ascending dispatch even if concurrent `AFTER_COMMIT` callbacks arrive out of order (fetching any missing range from PostgreSQL once per match, not once per client).
+- **Race-Condition-Free Replay Handover:**
+  1. Register session in `REPLAYING` mode and atomically capture `highWaterSeq`.
+  2. Stream `since < seq <= highWaterSeq` from PostgreSQL in batches of 200 (`findReplayBallsRange` on `idx_balls_match_seq`).
+  3. Any live events arriving during replay are buffered in `replayBuffer` (max 512).
+  4. Atomically drain `replayBuffer` (`seq > lastEnqueuedSeq`) into the bounded `outboundQueue` (256) and flip `mode = LIVE`.
+- **Per-Session Backpressure:** `WebSocketSessionClient` uses a bounded `ArrayBlockingQueue(256)` + `ConcurrentWebSocketSessionDecorator` (`2000ms` send limit) drained by a shared 8-thread `writerExecutor`. Slow consumers that overflow the queue are closed with `POLICY_VIOLATION` so they reconnect with `since=<lastContiguousSeq>` without blocking fast clients.
+- **Frontend Reconnect & Degraded Fallback:** `useLiveMatch` tracks `lastContiguousSeqRef`, reconnects with exponential backoff + jitter (`1s`..`15s`), handles browser `online`/`offline` events, and enables degraded 4s REST fallback polling only while disconnected (stopping immediately upon socket recovery).
+- **Scaling to 100,000 Fans (Future Multi-Instance):** A single JVM's TCP file descriptors, heap for 100k `ArrayBlockingQueue`s, and NIC bandwidth would saturate first. Scaling to 100,000+ fans requires horizontal WebSocket edge instances behind an L7 load balancer (sticky or stateless), Redis Pub/Sub to fan out `BallCommittedEvent`s across instances, and keeping PostgreSQL strictly as the authoritative replay store.
+
+## Frontend Match Centre & Native WebSocket Client (Phase 5–6)
 
 - **Component Hierarchy:** `MatchCentrePage` composes `ConnectionStatus`, `MatchHeader` (with ADMIN-only `Simulate next ball`), `MatchResult` (previous cycle summary), `LiveScoreboard` (scoreboard, chase target/RRR, striker/non-striker/bowler), `RecentDeliveries`, `BattingScorecard`, `BowlingScorecard`, and `BallByBallFeed` (rule-based descriptions until Phase 9 AI commentary).
 - **State & Cursor Separation (`useLiveMatch.ts`):**
