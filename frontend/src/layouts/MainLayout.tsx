@@ -11,53 +11,58 @@ export function MainLayout({ children }: MainLayoutProps) {
   const { user, isAuthenticated, logout, sessionExpiredMessage } = useAuth();
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 text-slate-100 flex flex-col">
-      <header className="border-b border-slate-800/80 bg-slate-950/70 backdrop-blur">
-        <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6">
-          <Link to="/" className="flex items-center gap-2.5">
-            <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-500/30">
-              <Radio className="h-5 w-5" aria-hidden="true" />
+    <div className="min-h-screen bg-[#060b16] text-slate-100 flex flex-col">
+      <header className="sticky top-0 z-20 border-b border-slate-800/90 bg-[#060b16]/95 backdrop-blur">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2.5 sm:px-6 sm:py-3.5">
+          <Link
+            to="/"
+            className="flex shrink-0 items-center gap-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-400"
+          >
+            <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-teal-500/15 text-teal-300 ring-1 ring-teal-500/30 sm:h-9 sm:w-9">
+              <Radio className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
             </span>
-            <div>
-              <span className="text-lg font-bold tracking-tight text-white">
-                Krikbuzz Live
-              </span>
-              <span className="ml-2 rounded-full bg-slate-800 px-2 py-0.5 text-xs font-medium text-slate-300">
-                Phase 3
-              </span>
-            </div>
+            <span className="text-base font-bold tracking-tight text-white whitespace-nowrap sm:text-lg">
+              Krikbuzz Live
+            </span>
           </Link>
 
-          <nav aria-label="Main navigation" className="flex items-center gap-3">
+          <nav
+            aria-label="Main navigation"
+            className="flex items-center gap-1.5 sm:gap-2.5"
+          >
             <NavLink
               to="/"
               end
               className={({ isActive }) =>
-                `rounded-lg px-3 py-1.5 text-sm font-medium transition ${
+                `rounded-lg px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition focus:outline-none focus:ring-2 focus:ring-teal-400 sm:px-3 sm:text-sm ${
                   isActive
                     ? 'bg-slate-800 text-white'
                     : 'text-slate-300 hover:text-white'
                 }`
               }
             >
-              Home
+              <span className="sm:hidden">Live</span>
+              <span className="hidden sm:inline">Match Centre</span>
             </NavLink>
 
             {isAuthenticated && user ? (
-              <div className="flex items-center gap-3">
-                <div className="flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-900 px-3 py-1.5 text-sm">
-                  <span className="font-medium text-slate-100">{user.name}</span>
-                  <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-xs font-semibold text-emerald-300">
+              <div className="flex items-center gap-1.5 sm:gap-2.5">
+                <div className="flex items-center gap-1.5 rounded-lg border border-slate-800 bg-[#0b1324] px-2 py-1 text-xs sm:gap-2 sm:px-3 sm:py-1.5 sm:text-sm">
+                  <span className="max-w-[76px] truncate font-medium text-slate-100 sm:max-w-[140px]">
+                    {user.name}
+                  </span>
+                  <span className="rounded bg-teal-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-teal-300 sm:text-xs">
                     {user.role}
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={logout}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-sm font-medium text-slate-100 transition hover:bg-slate-700"
+                  aria-label="Logout"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-100 transition hover:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-400 sm:px-3 sm:text-sm"
                 >
-                  <LogOut className="h-4 w-4" aria-hidden="true" />
-                  <span>Logout</span>
+                  <LogOut className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
+                  <span className="hidden sm:inline">Logout</span>
                 </button>
               </div>
             ) : (
@@ -65,7 +70,7 @@ export function MainLayout({ children }: MainLayoutProps) {
                 <NavLink
                   to="/login"
                   className={({ isActive }) =>
-                    `rounded-lg px-3 py-1.5 text-sm font-medium transition ${
+                    `rounded-lg px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition focus:outline-none focus:ring-2 focus:ring-teal-400 sm:px-3 sm:text-sm ${
                       isActive
                         ? 'bg-slate-800 text-white'
                         : 'text-slate-300 hover:text-white'
@@ -77,10 +82,10 @@ export function MainLayout({ children }: MainLayoutProps) {
                 <NavLink
                   to="/signup"
                   className={({ isActive }) =>
-                    `rounded-lg px-3 py-1.5 text-sm font-medium transition ${
+                    `rounded-lg px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition focus:outline-none focus:ring-2 focus:ring-teal-400 sm:px-3 sm:text-sm ${
                       isActive
-                        ? 'bg-emerald-500 text-slate-950'
-                        : 'bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
+                        ? 'bg-teal-500 text-slate-950'
+                        : 'bg-teal-500/15 text-teal-300 hover:bg-teal-500/25'
                     }`
                   }
                 >
@@ -92,11 +97,11 @@ export function MainLayout({ children }: MainLayoutProps) {
         </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col justify-center px-4 py-12 sm:px-6">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-3 py-4 sm:px-6 sm:py-6">
         {sessionExpiredMessage && (
           <div
             role="status"
-            className="mb-6 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-200"
+            className="mb-5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-200"
           >
             {sessionExpiredMessage}
           </div>

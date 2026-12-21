@@ -81,6 +81,14 @@ ws://localhost:8080/ws?matchId=<id>&since=<seq>
 - **Protocol:** Native WebSocket (`org.springframework.web.socket.WebSocketHandler`) — **not** STOMP or Socket.IO, preserving direct compatibility with standard WebSocket clients and competition test harnesses.
 - **Always-Live Demo Match:** `matchId=demo` is reserved for the continuous live demo match.
 
+## Frontend Match Centre & Interim REST Polling (Implemented in Phase 5)
+
+- **Component Hierarchy:** `MatchCentrePage` composes `ConnectionStatus`, `MatchHeader` (with ADMIN-only `Simulate next ball`), `MatchResult` (previous cycle summary), `LiveScoreboard` (scoreboard, chase target/RRR, striker/non-striker/bowler), `RecentDeliveries`, `BattingScorecard`, `BowlingScorecard`, and `BallByBallFeed` (rule-based descriptions until Phase 9 AI commentary).
+- **State & Cursor Separation (`useLiveMatch.ts`):**
+  - Initial load fetches `GET /api/matches/demo` and then `GET /api/matches/demo/balls?since=max(0, lastSeq - 60)` to bound initial payload size.
+  - Subsequent 2-second non-overlapping polls maintain separate `snapshotLastSeqRef` and `ballCursorRef` cursors, ignore stale/out-of-order snapshots, deduplicate deliveries by `${matchId}:${seq}`, and retain the last valid scoreboard with a `Reconnecting` banner on transient errors.
+  - **Planned Phase 6 Migration:** `useLiveMatch` encapsulates transport behind a single hook interface so Phase 6 can replace REST polling with native `/ws?matchId=demo&since=<seq>` push delivery without rewriting dashboard components.
+
 ## Cricket Simulation Engine (Implemented in Phase 4)
 
 ### Simulator Lifecycle & Transaction Flow

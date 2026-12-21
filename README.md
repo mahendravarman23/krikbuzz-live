@@ -2,8 +2,8 @@
 
 An AI-powered real-time cricket match centre built for a full-stack developer competition.
 
-> **Current Phase:** Phase 4 — Real-Time Cricket Simulation Engine.
-> The persistent, self-running ball-by-ball cricket simulator (`SIMULATOR_ENABLED=true`, `SIMULATOR_INTERVAL_MS=2000`), match scoreboard/replay APIs (`GET /api/matches`, `GET /api/matches/:id`, `GET /api/matches/:id/balls?since=<seq>`), and ADMIN-only `POST /api/matches/:id/simulate` are implemented. WebSocket hub, predictions, chat, and Gemini AI are planned for upcoming phases.
+> **Current Phase:** Phase 5 — Live Scoreboard & Ball-by-Ball Match Centre.
+> The responsive Match Centre dashboard (`MatchCentrePage`) displays live scoreboard, chase calculator, striker/non-striker/bowler cards, recent deliveries, batting & bowling scorecards, rule-based ball-by-ball feed, and ADMIN-only `Simulate next ball` control using interim 2-second REST polling. Native WebSocket hub (`/ws`), predictions, chat, and Gemini AI are planned for Phase 6+.
 
 ## Tech Stack
 
@@ -113,7 +113,8 @@ Open `http://localhost:5173` in your browser to see the Krikbuzz Live foundation
 | Auth (`signup`, `login`, `me`, JWT, RBAC) | **Implemented** | HS256 JWT, BCrypt (work factor 12), DB-backed `FAN` / `ADMIN` roles, `/login` & `/signup` UI |
 | Admin provisioning | **Implemented** | Env-based `AdminInitializer` (idempotent, never promotes `FAN`) |
 | Match feed, replay & simulator | **Implemented** | Self-running 2s scheduler, `GET /api/matches`, `/:id`, `/:id/balls?since=`, `POST /:id/simulate` (ADMIN) |
-| WebSocket hub, predictions, chat, Gemini AI | Planned (Phase 5+) | `/ws?matchId=demo&since=<seq>`, over predictions, moderated chat, AI commentary |
+| Live Match Centre UI | **Implemented** | Scoreboard, scorecards, recent deliveries, ball-by-ball feed, 2s interim REST polling, ADMIN simulate button |
+| WebSocket hub, predictions, chat, Gemini AI | Planned (Phase 6+) | `/ws?matchId=demo&since=<seq>`, over predictions, moderated chat, AI commentary |
 
 ## Testing & Build Commands
 
@@ -135,5 +136,4 @@ npm run build
 ## AI Usage Log
 
 - **Phase 1:** Used AI coding assistant to scaffold the Spring Boot 3.5.16 + Maven Wrapper backend, React 19 + Vite + Tailwind CSS v4 frontend, automated unit/integration tests, and architectural documentation. All generated files, configurations, and test suites were reviewed and verified locally via Maven and npm builds/tests.
-- **Phase 4:** Used AI coding assistant to implement `CricketRulesEngine`, `BallOutcomeGenerator`, pessimistic-lock `MatchSimulationService`, `MatchLifecycleService` (continuous `demo` cycles), `MatchSimulationScheduler`, `MatchQueryService`, `MatchController`, `V4` migration, and deterministic unit + concurrent PostgreSQL 18.6 integration tests.
-  - **Cricket Rules Supported & Simplifications:** Supports dots, 1/2/3/4/6 runs, wides (1 extra, non-legal), no-balls (1 extra + optional batter runs, non-legal, no bowled dismissal), byes/leg-byes (legal), bowled/caught dismissals, strike rotation on odd running runs & over boundaries, bowler rotation without consecutive overs, 10-over innings, target chase, and win by runs/wickets/tie (no Super Over in demo).
+- **Phase 5:** Used AI coding assistant to build the responsive deep-navy/teal Match Centre UI (`MatchCentrePage`, `LiveScoreboard`, `RecentDeliveries`, `BattingScorecard`, `BowlingScorecard`, `BallByBallFeed`, `ConnectionStatus`, `MatchHeader`, `MatchResult`), `useLiveMatch` interim REST polling hook with `matchId:seq` deduplication and stale-snapshot protection, and Vitest + React Testing Library tests.
