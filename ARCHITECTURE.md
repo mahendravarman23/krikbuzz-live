@@ -81,6 +81,32 @@ ws://localhost:8080/ws?matchId=<id>&since=<seq>
 - **Protocol:** Native WebSocket (`org.springframework.web.socket.WebSocketHandler`) — **not** STOMP or Socket.IO, preserving direct compatibility with standard WebSocket clients and competition test harnesses.
 - **Always-Live Demo Match:** `matchId=demo` is reserved for the continuous live demo match.
 
+## Cricket Simulation Engine (Implemented in Phase 4)
+
+### Simulator Lifecycle & Transaction Flow
+
+```mermaid
+flowchart TD
+    Tick["Scheduler Tick (2000ms) or POST /api/matches/:id/simulate (ADMIN)"]
+    Lock["SELECT ... FOR UPDATE on matches row"]
+    Rules["CricketRulesEngine.applyDelivery()"]
+    Seq["Allocate seq = last_seq + 1"]
+    Persist["Insert balls row + update innings & matches"]
+    Lifecycle{"Innings Completed?"}
+    Inn2["Create Innings 2 (target = runs + 1)"]
+    Cycle2["Complete MatchCycle + Start Cycle N+1 (keep last_seq)"]
+    Event["Publish BallCommittedEvent (AFTER_COMMIT)"]
+
+    Tick --> Lock --> Rules --> Seq --> Persist --> Lifecycle
+    Lifecycle -- "Innings 1" --> Inn2 --> Event
+    Lifecycle -- "Innings 2" --> Cycle2 --> Event
+    Lifecycle -- "No" --> Event
+```
+
+- **Concurrency & Sequence Safety:** `MatchSimulationService` acquires a `PESSIMISTIC_WRITE` lock on `matches` (`findByIdForUpdate`) before reading `last_seq`, ensuring automatic scheduler ticks and concurrent `ADMIN` `POST /api/matches/:id/simulate` requests serialize cleanly without duplicate `seq` values or lost runs.
+- **After-Commit Events:** `BallCommittedEvent` is published inside the transaction so future `@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)` WebSocket broadcasters only emit committed deliveries.
+- **REST Replay & Storage Growth:** `GET /api/matches/:id/balls?since=<seq>` uses `idx_balls_match_seq` (`match_id, seq ASC`) with `JOIN FETCH` for single-query replay across all cycles. At 1 delivery every 2 seconds (~1800/hour), a 1 KB row grows ~1.8 MB/hour (~43 MB/day), which PostgreSQL B-tree indexes handle comfortably; long-term archival can partition or archive completed cycles older than retention thresholds without touching active replay.
+
 ## Authentication, JWT & RBAC (Implemented in Phase 3)
 
 ### Authentication Request Flow

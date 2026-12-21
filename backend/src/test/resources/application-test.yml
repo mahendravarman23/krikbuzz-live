@@ -15,3 +15,7 @@ app:
     issuer: krikbuzz-live-test
   security:
     bcrypt-strength: 4
+  simulator:
+    enabled: false
+    interval-ms: 2000
+    match-id: demo

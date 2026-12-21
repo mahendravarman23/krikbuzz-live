@@ -43,6 +43,9 @@ public class MatchCycle {
     @JoinColumn(name = "winner_team_id")
     private Team winnerTeam;
 
+    @Column(name = "result_summary", length = 200)
+    private String resultSummary;
+
     protected MatchCycle() {
     }
 
@@ -89,5 +92,16 @@ public class MatchCycle {
 
     public Team getWinnerTeam() {
         return winnerTeam;
+    }
+
+    public String getResultSummary() {
+        return resultSummary;
+    }
+
+    public void complete(Team winnerTeam, String resultSummary, Instant completedAt) {
+        this.winnerTeam = winnerTeam;
+        this.resultSummary = resultSummary;
+        this.status = MatchCycleStatus.COMPLETED;
+        this.completedAt = completedAt;
     }
 }

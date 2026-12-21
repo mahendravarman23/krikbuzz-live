@@ -9,5 +9,6 @@ import java.util.UUID;
 
 public interface PlayerRepository extends JpaRepository<Player, UUID> {
     List<Player> findByTeamIdOrderByNameAsc(UUID teamId, Pageable pageable);
+    List<Player> findByTeamIdOrderByIdAsc(UUID teamId);
     long countByTeamId(UUID teamId);
 }

@@ -2,8 +2,8 @@
 
 An AI-powered real-time cricket match centre built for a full-stack developer competition.
 
-> **Current Phase:** Phase 3 — Secure Authentication & Role-Based Access.
-> PostgreSQL 18.6 schema (Flyway `V1`–`V3`), JWT authentication (`POST /api/auth/signup`, `POST /api/auth/login`, `GET /api/auth/me`), database-backed RBAC (`FAN` / `ADMIN`), admin provisioning, and React auth pages (`/login`, `/signup`) are implemented. Match APIs, simulator, WebSocket, predictions, chat, and AI are planned for upcoming phases.
+> **Current Phase:** Phase 4 — Real-Time Cricket Simulation Engine.
+> The persistent, self-running ball-by-ball cricket simulator (`SIMULATOR_ENABLED=true`, `SIMULATOR_INTERVAL_MS=2000`), match scoreboard/replay APIs (`GET /api/matches`, `GET /api/matches/:id`, `GET /api/matches/:id/balls?since=<seq>`), and ADMIN-only `POST /api/matches/:id/simulate` are implemented. WebSocket hub, predictions, chat, and Gemini AI are planned for upcoming phases.
 
 ## Tech Stack
 
@@ -52,6 +52,8 @@ Copy `.env.example` to `.env` at the repository root (never commit `.env`):
 | `ADMIN_EMAIL` | Optional initial admin email | *(unset)* |
 | `ADMIN_PASSWORD` | Optional initial admin password (8–72 UTF-8 bytes) | *(unset)* |
 | `ADMIN_NAME` | Optional initial admin display name | `Krikbuzz Admin` |
+| `SIMULATOR_ENABLED` | Enable automatic 2-second match simulator | `true` |
+| `SIMULATOR_INTERVAL_MS` | Delay between simulated deliveries in ms | `2000` |
 | `GEMINI_API_KEY` | Google Gemini API key *(Phase 3+)* | *(your API key)* |
 | `REDIS_URL` | Redis Pub/Sub URL *(later phase)* | `redis://localhost:6379` |
 | `VITE_API_BASE_URL` | Backend base URL for Vite frontend | `http://localhost:8080` |
@@ -110,8 +112,8 @@ Open `http://localhost:5173` in your browser to see the Krikbuzz Live foundation
 | PostgreSQL 18.6 integration tests | **Implemented** | Runs against isolated `krikbuzz_live_test` DB when `DB_PASSWORD` is set |
 | Auth (`signup`, `login`, `me`, JWT, RBAC) | **Implemented** | HS256 JWT, BCrypt (work factor 12), DB-backed `FAN` / `ADMIN` roles, `/login` & `/signup` UI |
 | Admin provisioning | **Implemented** | Env-based `AdminInitializer` (idempotent, never promotes `FAN`) |
-| Match feed, simulator & Native WebSocket | Planned (Phase 4+) | `/ws?matchId=demo&since=<seq>` |
-| Predictions, leaderboard, chat, Gemini AI | Planned (Phase 4+) | Contract documented in `ARCHITECTURE.md` |
+| Match feed, replay & simulator | **Implemented** | Self-running 2s scheduler, `GET /api/matches`, `/:id`, `/:id/balls?since=`, `POST /:id/simulate` (ADMIN) |
+| WebSocket hub, predictions, chat, Gemini AI | Planned (Phase 5+) | `/ws?matchId=demo&since=<seq>`, over predictions, moderated chat, AI commentary |
 
 ## Testing & Build Commands
 
@@ -133,4 +135,5 @@ npm run build
 ## AI Usage Log
 
 - **Phase 1:** Used AI coding assistant to scaffold the Spring Boot 3.5.16 + Maven Wrapper backend, React 19 + Vite + Tailwind CSS v4 frontend, automated unit/integration tests, and architectural documentation. All generated files, configurations, and test suites were reviewed and verified locally via Maven and npm builds/tests.
-- **Phase 3:** Used AI coding assistant to implement Spring Security OAuth2 Resource Server HS256 JWT auth, BCrypt (strength 12), `AuthController`/`AuthService`/`AdminInitializer`, React `AuthContext` + `/login` and `/signup` pages, and PostgreSQL + Vitest security test suites. All tests and builds were verified locally.
+- **Phase 4:** Used AI coding assistant to implement `CricketRulesEngine`, `BallOutcomeGenerator`, pessimistic-lock `MatchSimulationService`, `MatchLifecycleService` (continuous `demo` cycles), `MatchSimulationScheduler`, `MatchQueryService`, `MatchController`, `V4` migration, and deterministic unit + concurrent PostgreSQL 18.6 integration tests.
+  - **Cricket Rules Supported & Simplifications:** Supports dots, 1/2/3/4/6 runs, wides (1 extra, non-legal), no-balls (1 extra + optional batter runs, non-legal, no bowled dismissal), byes/leg-byes (legal), bowled/caught dismissals, strike rotation on odd running runs & over boundaries, bowler rotation without consecutive overs, 10-over innings, target chase, and win by runs/wickets/tie (no Super Over in demo).

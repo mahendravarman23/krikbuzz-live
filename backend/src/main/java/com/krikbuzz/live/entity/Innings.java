@@ -71,6 +71,16 @@ public class Innings {
     @Column(name = "completed_at")
     private Instant completedAt;
 
+    @Column(name = "next_batter_index", nullable = false)
+    private int nextBatterIndex = 2;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "previous_bowler_id")
+    private Player previousBowler;
+
+    @Column(name = "current_over_deliveries", nullable = false)
+    private int currentOverDeliveries = 0;
+
     protected Innings() {
     }
 
@@ -172,5 +182,55 @@ public class Innings {
 
     public Instant getCompletedAt() {
         return completedAt;
+    }
+
+    public int getNextBatterIndex() {
+        return nextBatterIndex;
+    }
+
+    public Player getPreviousBowler() {
+        return previousBowler;
+    }
+
+    public int getCurrentOverDeliveries() {
+        return currentOverDeliveries;
+    }
+
+    public void initializeOpeners(Player striker, Player nonStriker, Player bowler, Integer targetRuns, Instant startedAt) {
+        this.striker = striker;
+        this.nonStriker = nonStriker;
+        this.currentBowler = bowler;
+        this.targetRuns = targetRuns;
+        this.nextBatterIndex = 2;
+        this.currentOverDeliveries = 0;
+        this.startedAt = startedAt;
+        this.status = InningsStatus.IN_PROGRESS;
+    }
+
+    public void applyDeliveryState(
+            int totalRunsAfter,
+            int wicketsAfter,
+            int legalBallsAfter,
+            Player striker,
+            Player nonStriker,
+            Player currentBowler,
+            Player previousBowler,
+            int nextBatterIndex,
+            int currentOverDeliveries
+    ) {
+        this.totalRuns = totalRunsAfter;
+        this.wickets = wicketsAfter;
+        this.legalBalls = legalBallsAfter;
+        this.striker = striker;
+        this.nonStriker = nonStriker;
+        this.currentBowler = currentBowler;
+        this.previousBowler = previousBowler;
+        this.nextBatterIndex = nextBatterIndex;
+        this.currentOverDeliveries = currentOverDeliveries;
+    }
+
+    public void complete(Instant completedAt) {
+        this.status = InningsStatus.COMPLETED;
+        this.completedAt = completedAt;
     }
 }

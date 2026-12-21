@@ -265,10 +265,10 @@ class AuthSecurityIntegrationTest {
                         .header("Authorization", "Bearer " + fanToken))
                 .andExpect(status().isForbidden());
 
-        // Future endpoint is not implemented yet, so ADMIN passes security (not 401 and not 403)
-        mockMvc.perform(post("/api/matches/demo/simulate")
+        // Future/non-existent match returns 404 after passing ADMIN security (not 401 and not 403)
+        mockMvc.perform(post("/api/matches/nonexistent-match/simulate")
                         .header("Authorization", "Bearer " + adminToken))
-                .andExpect(status().is(allOf(not(401), not(403))));
+                .andExpect(status().isNotFound());
     }
 
     @Test

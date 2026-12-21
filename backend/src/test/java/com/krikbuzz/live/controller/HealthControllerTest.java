@@ -1,6 +1,9 @@
 package com.krikbuzz.live.controller;
 
 import com.krikbuzz.live.repository.UserRepository;
+import com.krikbuzz.live.service.MatchQueryService;
+import com.krikbuzz.live.simulator.MatchLifecycleService;
+import com.krikbuzz.live.simulator.MatchSimulationService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -26,6 +29,12 @@ class HealthControllerTest {
 
     @MockitoBean
     private UserRepository userRepository;
+    @MockitoBean
+    private MatchQueryService matchQueryService;
+    @MockitoBean
+    private MatchSimulationService matchSimulationService;
+    @MockitoBean
+    private MatchLifecycleService matchLifecycleService;
 
     @Test
     void healthEndpointReturnsOkWithoutAuthentication() throws Exception {

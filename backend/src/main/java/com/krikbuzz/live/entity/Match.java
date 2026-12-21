@@ -126,4 +126,14 @@ public class Match {
     public Instant getUpdatedAt() {
         return updatedAt;
     }
+
+    public long allocateNextSeq() {
+        this.lastSeq += 1;
+        return this.lastSeq;
+    }
+
+    public void advanceCycle(int nextCycle) {
+        this.currentCycle = nextCycle;
+        this.status = MatchStatus.LIVE;
+    }
 }
