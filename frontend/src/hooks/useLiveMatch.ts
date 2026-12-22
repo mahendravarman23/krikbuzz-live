@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchBallsSince, fetchMatchDetail } from '../services/matchService';
 import type { BallEvent } from '../types/ball';
+import type { ChatMessageEvent } from '../types/chat';
 import type { MatchDetail } from '../types/match';
 import {
   buildMatchWebSocketUrl,
   parseBallMessage,
+  parseChatMessage,
 } from '../websocket/matchSocket';
 
 export type MatchConnectionState =
@@ -115,7 +117,10 @@ function computeReconnectDelayMs(attempt: number): number {
  * Native WebSocket live match hook with REST initial snapshot,
  * contiguous sequence tracking, exponential-backoff reconnect, and degraded REST fallback.
  */
-export function useLiveMatch(matchId: string): UseLiveMatchResult {
+export function useLiveMatch(
+  matchId: string,
+  onChatMessage?: (msg: ChatMessageEvent) => void,
+): UseLiveMatchResult {
   const [match, setMatch] = useState<MatchDetail | null>(null);
   const [balls, setBalls] = useState<BallEvent[]>([]);
   const [connectionState, setConnectionState] =
@@ -139,6 +144,8 @@ export function useLiveMatch(matchId: string): UseLiveMatchResult {
   const seenSeqsRef = useRef<Set<number>>(new Set());
   const reconnectAttemptRef = useRef<number>(0);
   const hasLoadedOnceRef = useRef<boolean>(false);
+  const onChatMessageRef = useRef(onChatMessage);
+  onChatMessageRef.current = onChatMessage;
 
   const clearTimers = useCallback(() => {
     if (reconnectTimerRef.current !== null) {
@@ -288,7 +295,16 @@ export function useLiveMatch(matchId: string): UseLiveMatchResult {
         if (!mountedRef.current || socketRef.current !== ws) {
           return;
         }
-        const ball = parseBallMessage(String(event.data));
+        const raw = String(event.data);
+        const chatMsg = parseChatMessage(raw);
+        if (chatMsg) {
+          if (chatMsg.matchId === matchId) {
+            onChatMessageRef.current?.(chatMsg);
+          }
+          return;
+        }
+
+        const ball = parseBallMessage(raw);
         if (!ball || ball.matchId !== matchId) {
           return;
         }

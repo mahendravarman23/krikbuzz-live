@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.krikbuzz.live.config.WebSocketProperties;
 import com.krikbuzz.live.dto.BallResponse;
+import com.krikbuzz.live.dto.ChatMessageResponse;
 import com.krikbuzz.live.entity.Ball;
 import com.krikbuzz.live.entity.Match;
 import com.krikbuzz.live.repository.BallRepository;
@@ -98,6 +99,23 @@ public class MatchWebSocketHub {
             return;
         }
         writerExecutor.execute(() -> dispatchUpTo(channel, seq, ball));
+    }
+
+    public void notifyChatCommittedAsync(String matchId, ChatMessageResponse chatMessage) {
+        MatchChannel channel = channels.get(matchId);
+        if (channel == null || channel.sessions.isEmpty()) {
+            return;
+        }
+        writerExecutor.execute(() -> {
+            String json = serializeObject(chatMessage);
+            Set<String> sessionIds = Set.copyOf(channel.sessions.keySet());
+            for (String id : sessionIds) {
+                WebSocketSessionClient client = channel.sessions.get(id);
+                if (client != null) {
+                    client.enqueueChat(json);
+                }
+            }
+        });
     }
 
     /**
@@ -242,10 +260,14 @@ public class MatchWebSocketHub {
     }
 
     private String serializeBall(BallResponse ball) {
+        return serializeObject(ball);
+    }
+
+    private String serializeObject(Object payload) {
         try {
-            return objectMapper.writeValueAsString(ball);
+            return objectMapper.writeValueAsString(payload);
         } catch (JsonProcessingException ex) {
-            throw new IllegalStateException("Failed to serialize BallResponse", ex);
+            throw new IllegalStateException("Failed to serialize WebSocket payload", ex);
         }
     }
 

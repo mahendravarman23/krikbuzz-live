@@ -81,6 +81,31 @@ ws://localhost:8080/ws?matchId=<id>&since=<seq>
 - **Protocol:** Native WebSocket (`org.springframework.web.socket.WebSocketHandler`) — **not** STOMP or Socket.IO, preserving direct compatibility with standard WebSocket clients and competition test harnesses.
 - **Always-Live Demo Match:** `matchId=demo` is reserved for the continuous live demo match.
 
+## Real-Time Fan Chat, Rate Limiting & AI Moderation (Implemented in Phase 8)
+
+```mermaid
+flowchart LR
+    Fan["Authenticated Fan"]
+    Ctrl["ChatController (POST /api/matches/:id/chat)"]
+    RL["ChatRateLimiter (5 req / 10s / user)"]
+    Mod["ModerationService -> GeminiClient (gemini-3.5-flash-lite)"]
+    DB["PostgreSQL (chat_messages)"]
+    Hub["MatchWebSocketHub (type: chat)"]
+
+    Fan -- "Bearer JWT + text" --> Ctrl
+    Ctrl --> RL
+    RL -- "Allowed" --> Mod
+    RL -- "Exceeded" --> Fan429["HTTP 429 + Retry-After"]
+    Mod -- "Disallowed" --> Fan422["HTTP 422"]
+    Mod -- "Outage / Invalid JSON" --> Fan503["HTTP 503 (Fail-Closed)"]
+    Mod -- "SAFE (Outside DB Tx)" --> DB
+    DB -- "AFTER_COMMIT" --> Hub
+```
+
+- **Sliding-Window Rate Limiter:** `ChatRateLimiter` maintains a bounded `ConcurrentHashMap<UUID, UserWindow>` synchronized per user, evicting expired timestamps (`<= now - 10_000ms`) and counting moderation-rejected attempts to protect the AI quota. Multi-instance hosting will require Redis-backed rate limiting.
+- **Fail-Closed AI Moderation:** `GeminiClient` calls `gemini-3.5-flash-lite` via `RestClient` with `x-goog-api-key` header, `2s` connect / `4s` read timeouts, bounded `Semaphore(8)`, and strict JSON `responseSchema`. External calls execute strictly outside database transactions so chat moderation never holds match locks or delays cricket ball delivery.
+- **WebSocket Multiplexing:** Approved chat messages emit `ChatCommittedEvent` `AFTER_COMMIT` and broadcast `{"type":"chat",...}` through `WebSocketSessionClient.enqueueChat`, completely isolated from ball `seq` and `lastContiguousSeq`.
+
 ## Over Predictions & Live Leaderboard (Implemented in Phase 7)
 
 - **Prediction Window & Race Safety:** Both `PredictionService.submitPrediction` and `MatchSimulationService.simulateNextDelivery` acquire `PESSIMISTIC_WRITE` (`SELECT ... FOR UPDATE`) on the `matches` row. An over is open only when `currentOverDeliveries == 0` (meaning not even a wide or no-ball has been attempted yet). Once the first delivery starts, `PENDING` predictions for that over transition atomically to `LOCKED` (`lockPendingForOver`).

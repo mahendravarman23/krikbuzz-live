@@ -2,6 +2,8 @@ server:
   port: ${SERVER_PORT:8080}
 
 spring:
+  config:
+    import: optional:file:../.env[.properties],optional:file:.env[.properties]
   application:
     name: krikbuzz-live-backend
   datasource:
@@ -39,3 +41,10 @@ app:
     send-time-limit-ms: ${WS_SEND_TIME_LIMIT_MS:2000}
     max-text-message-buffer-size: ${WS_MAX_BUFFER_SIZE:65536}
     writer-threads: ${WS_WRITER_THREADS:8}
+  gemini:
+    api-key: ${GEMINI_API_KEY:}
+    model: ${GEMINI_MODEL:gemini-3.5-flash-lite}
+    base-url: ${GEMINI_BASE_URL:https://generativelanguage.googleapis.com/v1beta}
+    connect-timeout-ms: ${GEMINI_CONNECT_TIMEOUT_MS:2000}
+    request-timeout-ms: ${GEMINI_REQUEST_TIMEOUT_MS:8000}
+    max-concurrent-requests: ${GEMINI_MAX_CONCURRENT_REQUESTS:8}

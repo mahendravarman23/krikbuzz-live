@@ -22,4 +22,9 @@ public class BallBroadcastListener {
     public void onBallCommitted(BallCommittedEvent event) {
         hub.notifyBallCommittedAsync(event.matchId(), event.seq(), event.ball());
     }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void onChatCommitted(ChatCommittedEvent event) {
+        hub.notifyChatCommittedAsync(event.matchId(), event.message());
+    }
 }

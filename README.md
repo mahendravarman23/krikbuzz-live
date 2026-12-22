@@ -2,8 +2,8 @@
 
 An AI-powered real-time cricket match centre built for a full-stack developer competition.
 
-> **Current Phase:** Phase 7 — Over Predictions & Live Leaderboard.
-> Over-by-over run-bucket predictions (`POST /api/matches/:id/predictions`, `GET /api/matches/:id/predictions/me`), atomic prediction locking (`PENDING -> LOCKED -> SCORED | VOID`), cumulative leaderboard (`GET /api/matches/:id/leaderboard`), `leaderboardChanged` WebSocket notifications, and React prediction/leaderboard UI are implemented and verified. Fan chat, Gemini AI commentary/Ask the Match, and Redis Pub/Sub are planned for upcoming phases.
+> **Current Phase:** Phase 8 — Real-Time Fan Chat, Rate Limiting & AI Moderation.
+> Authenticated fan chat (`POST /api/matches/:id/chat`, `GET /api/matches/:id/chat`), sliding-window rate limiter (5 attempts / 10s / user), Gemini `gemini-3.5-flash-lite` structured JSON moderation (`422` on abuse, fail-closed `503` on outage), `type: "chat"` WebSocket multiplexing, and React `ChatPanel` are implemented and verified. AI ball commentary, Ask the Match, and Redis Pub/Sub are planned for upcoming phases.
 
 ## Tech Stack
 
@@ -54,7 +54,11 @@ Copy `.env.example` to `.env` at the repository root (never commit `.env`):
 | `ADMIN_NAME` | Optional initial admin display name | `Krikbuzz Admin` |
 | `SIMULATOR_ENABLED` | Enable automatic 2-second match simulator | `true` |
 | `SIMULATOR_INTERVAL_MS` | Delay between simulated deliveries in ms | `2000` |
-| `GEMINI_API_KEY` | Google Gemini API key *(Phase 3+)* | *(your API key)* |
+| `GEMINI_API_KEY` | Google Gemini API key (server-side only) | *(set locally, never commit)* |
+| `GEMINI_MODEL` | Gemini model for moderation/AI | `gemini-3.5-flash-lite` |
+| `GEMINI_BASE_URL` | Gemini REST API base URL | `https://generativelanguage.googleapis.com/v1beta` |
+| `GEMINI_CONNECT_TIMEOUT_MS` | Gemini HTTP connect timeout (ms) | `2000` |
+| `GEMINI_REQUEST_TIMEOUT_MS` | Gemini HTTP read timeout (ms) | `4000` |
 | `REDIS_URL` | Redis Pub/Sub URL *(later phase)* | `redis://localhost:6379` |
 | `VITE_API_BASE_URL` | Backend base URL for Vite frontend | `http://localhost:8080` |
 | `VITE_WS_BASE_URL` | Native WebSocket base URL (`ws://` local, `wss://` prod) | `ws://localhost:8080` |
@@ -117,7 +121,8 @@ Open `http://localhost:5173` in your browser to see the Krikbuzz Live foundation
 | Native WebSocket (`/ws`) & replay | **Implemented** | `/ws?matchId=demo&since=<seq>`, ordered after-commit broadcast, batched replay, 50-client load test verified |
 | Live Match Centre UI | **Implemented** | Scoreboard, scorecards, recent deliveries, ball-by-ball feed, native WebSocket + exponential backoff, ADMIN simulate button |
 | Over predictions & leaderboard | **Implemented** | `POST /api/matches/:id/predictions`, `GET /predictions/me`, `GET /leaderboard`, atomic lock/score/void |
-| Fan chat, Gemini AI & Redis Pub/Sub | Planned (Phase 8+) | Moderated match chat, AI commentary, Ask the Match, distributed fan-out |
+| Fan chat, rate limit & AI moderation | **Implemented** | `POST/GET /api/matches/:id/chat`, 5/10s sliding window (`429`), Gemini moderation (`422`/`503`), WS `type: "chat"` |
+| AI commentary, Ask the Match & Redis | Planned (Phase 9+) | Async ball commentary, grounded match Q&A, distributed Redis Pub/Sub |
 
 ## Testing & Build Commands
 
@@ -148,3 +153,4 @@ node scripts/ws-load-test.mjs --url http://localhost:8080 --clients 50 --deliver
 - **Phase 5:** Used AI coding assistant to build the responsive deep-navy/teal Match Centre UI (`MatchCentrePage`, `LiveScoreboard`, `RecentDeliveries`, `BattingScorecard`, `BowlingScorecard`, `BallByBallFeed`, `ConnectionStatus`, `MatchHeader`, `MatchResult`), `useLiveMatch` interim REST polling hook with `matchId:seq` deduplication and stale-snapshot protection, and Vitest + React Testing Library tests.
 - **Phase 6:** Used AI coding assistant to implement `WebSocketConfig`, `MatchHandshakeInterceptor`, `MatchWebSocketHandler`, `MatchWebSocketHub`, `WebSocketSessionClient`, `BallBroadcastListener`, frontend `matchSocket.ts` + `useLiveMatch.ts` native WebSocket client, `WebSocketIntegrationTest`, and `scripts/ws-load-test.mjs`. All tests and the 50-client load benchmark were executed locally.
 - **Phase 7:** Used AI coding assistant to implement `PredictionScoringRules`, `PredictionScoringService`, `PredictionService`, `PredictionController`, `LeaderboardService`, `LeaderboardController`, `BallResponse.leaderboardChanged`, React `PredictionCard`/`PredictionHistory`/`Leaderboard` components, and PostgreSQL concurrency + Vitest integration tests.
+- **Phase 8:** Used AI coding assistant to implement `ChatRateLimiter` (5/10s sliding window), `GeminiClient` (`RestClient` + `x-goog-api-key` + `gemini-3.5-flash-lite`), `ModerationService` (structured JSON + fail-closed `503`), `ChatService`/`ChatController`, `type: "chat"` WebSocket multiplexing, React `ChatPanel`/`ChatComposer`, and backend/frontend tests.

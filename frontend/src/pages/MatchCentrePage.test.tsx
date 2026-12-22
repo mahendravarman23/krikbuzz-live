@@ -359,6 +359,16 @@ describe('MatchCentrePage with Native WebSocket', () => {
     let detailCall = 0;
     vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
       const url = input.toString();
+      if (url.includes('/chat')) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ matchId: 'demo', messages: [] }), { status: 200 }),
+        );
+      }
+      if (url.includes('/leaderboard')) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ matchId: 'demo', limit: 25, leaderboard: [], currentUserEntry: null }), { status: 200 }),
+        );
+      }
       if (url.includes('/api/matches/demo/balls')) {
         return Promise.resolve(
           new Response(JSON.stringify({ balls: [makeBall({ seq: 60 })] }), {

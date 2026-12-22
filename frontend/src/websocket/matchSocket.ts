@@ -1,4 +1,5 @@
 import type { BallEvent } from '../types/ball';
+import type { ChatMessageEvent } from '../types/chat';
 import { getWsBaseUrl } from '../utils/env';
 
 /**
@@ -23,6 +24,27 @@ export function parseBallMessage(raw: string): BallEvent | null {
       Number.isInteger(parsed.seq)
     ) {
       return parsed as BallEvent;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Parses and validates an incoming WebSocket chat JSON frame.
+ */
+export function parseChatMessage(raw: string): ChatMessageEvent | null {
+  try {
+    const parsed = JSON.parse(raw) as Partial<ChatMessageEvent>;
+    if (
+      parsed &&
+      parsed.type === 'chat' &&
+      typeof parsed.id === 'string' &&
+      typeof parsed.matchId === 'string' &&
+      typeof parsed.text === 'string'
+    ) {
+      return parsed as ChatMessageEvent;
     }
     return null;
   } catch {

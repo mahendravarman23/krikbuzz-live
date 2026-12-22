@@ -183,6 +183,27 @@ public class WebSocketSessionClient {
         }
     }
 
+    /**
+     * Enqueues a committed chat message for LIVE sessions without affecting ball seq.
+     */
+    public void enqueueChat(String json) {
+        boolean shouldScheduleDrain = false;
+        synchronized (stateLock) {
+            if (mode != Mode.LIVE || !rawSession.isOpen()) {
+                return;
+            }
+            if (!outboundQueue.offer(json)) {
+                metrics.incrementSendFailures();
+                closeWithStatusLocked(CloseStatus.POLICY_VIOLATION, "Slow consumer outbound queue overflow");
+                return;
+            }
+            shouldScheduleDrain = true;
+        }
+        if (shouldScheduleDrain) {
+            scheduleDrain();
+        }
+    }
+
     private void scheduleDrain() {
         if (draining.compareAndSet(false, true)) {
             writerExecutor.execute(this::drainQueue);

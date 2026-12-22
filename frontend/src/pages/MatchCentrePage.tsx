@@ -1,5 +1,6 @@
 import { RefreshCw } from 'lucide-react';
 import { useEffect, useRef } from 'react';
+import { ChatPanel } from '../components/chat/ChatPanel';
 import { BallByBallFeed } from '../components/match/BallByBallFeed';
 import { BattingScorecard } from '../components/match/BattingScorecard';
 import { BowlingScorecard } from '../components/match/BowlingScorecard';
@@ -13,9 +14,21 @@ import { PredictionCard } from '../components/predictions/PredictionCard';
 import { PredictionHistory } from '../components/predictions/PredictionHistory';
 import { useLeaderboard } from '../hooks/useLeaderboard';
 import { useLiveMatch } from '../hooks/useLiveMatch';
+import { useMatchChat } from '../hooks/useMatchChat';
 import { usePredictions } from '../hooks/usePredictions';
 
 export function MatchCentrePage() {
+  const {
+    messages: chatMessages,
+    isLoading: isChatLoading,
+    isSending: isChatSending,
+    loadError: chatLoadError,
+    sendError: chatSendError,
+    sendMessage: sendChatMessage,
+    appendLiveMessage,
+    refreshHistory: refreshChatHistory,
+  } = useMatchChat('demo');
+
   const {
     match,
     balls,
@@ -24,7 +37,15 @@ export function MatchCentrePage() {
     lastUpdatedAt,
     errorMessage,
     refreshNow,
-  } = useLiveMatch('demo');
+  } = useLiveMatch('demo', appendLiveMessage);
+
+  const prevConnectionRef = useRef(connectionState);
+  useEffect(() => {
+    if (prevConnectionRef.current !== 'live' && connectionState === 'live') {
+      void refreshChatHistory();
+    }
+    prevConnectionRef.current = connectionState;
+  }, [connectionState, refreshChatHistory]);
 
   const {
     data: predictionState,
@@ -163,6 +184,18 @@ export function MatchCentrePage() {
                 error={leaderboardError}
                 onRetry={() => {
                   void refreshLeaderboard();
+                }}
+              />
+              <ChatPanel
+                messages={chatMessages}
+                isLoading={isChatLoading}
+                isSending={isChatSending}
+                loadError={chatLoadError}
+                sendError={chatSendError}
+                connectionState={connectionState}
+                onSend={sendChatMessage}
+                onRetry={() => {
+                  void refreshChatHistory();
                 }}
               />
             </div>
