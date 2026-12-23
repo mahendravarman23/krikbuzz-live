@@ -1,11 +1,12 @@
 import { RefreshCw } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChatPanel } from '../components/chat/ChatPanel';
 import { AskMatchPanel } from '../components/match/AskMatchPanel';
 import { BallByBallFeed } from '../components/match/BallByBallFeed';
 import { BattingScorecard } from '../components/match/BattingScorecard';
 import { BowlingScorecard } from '../components/match/BowlingScorecard';
 import { ConnectionStatus } from '../components/match/ConnectionStatus';
+import { InningsSummariesPanel } from '../components/match/InningsSummariesPanel';
 import { LiveScoreboard } from '../components/match/LiveScoreboard';
 import { MatchHeader } from '../components/match/MatchHeader';
 import { MatchResult } from '../components/match/MatchResult';
@@ -18,6 +19,8 @@ import { useLeaderboard } from '../hooks/useLeaderboard';
 import { useLiveMatch } from '../hooks/useLiveMatch';
 import { useMatchChat } from '../hooks/useMatchChat';
 import { usePredictions } from '../hooks/usePredictions';
+import { apiGet } from '../services/apiClient';
+import type { AiInningsSummary } from '../types/summary';
 
 export function MatchCentrePage() {
   const {
@@ -31,6 +34,29 @@ export function MatchCentrePage() {
     refreshHistory: refreshChatHistory,
   } = useMatchChat('demo');
 
+  const [summaries, setSummaries] = useState<AiInningsSummary[]>([]);
+
+  const handleLiveSummary = useCallback((incoming: AiInningsSummary) => {
+    setSummaries((prev) => {
+      const filtered = prev.filter((s) => s.id !== incoming.id);
+      return [incoming, ...filtered].slice(0, 6);
+    });
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void apiGet<{ summaries: AiInningsSummary[] }>('/api/matches/demo/summaries')
+      .then((res) => {
+        if (active && Array.isArray(res?.summaries)) {
+          setSummaries(res.summaries);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const {
     match,
     balls,
@@ -39,7 +65,7 @@ export function MatchCentrePage() {
     lastUpdatedAt,
     errorMessage,
     refreshNow,
-  } = useLiveMatch('demo', appendLiveMessage);
+  } = useLiveMatch('demo', appendLiveMessage, handleLiveSummary);
 
   const prevConnectionRef = useRef(connectionState);
   useEffect(() => {
@@ -173,6 +199,7 @@ export function MatchCentrePage() {
               <div id="scorecard" className="space-y-5 scroll-mt-24">
                 <BattingScorecard battingStats={match.battingStats} />
                 <BowlingScorecard bowlingStats={match.bowlingStats} />
+                <InningsSummariesPanel summaries={summaries} />
               </div>
               <div id="commentary" className="scroll-mt-24">
                 <BallByBallFeed balls={balls} />

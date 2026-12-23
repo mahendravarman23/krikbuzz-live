@@ -9,9 +9,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Locale;
 import java.util.Optional;
@@ -41,7 +41,6 @@ public class AdminInitializer implements ApplicationRunner {
     }
 
     @Override
-    @Transactional
     public void run(ApplicationArguments args) {
         String email = adminProperties.email();
         String password = adminProperties.password();
@@ -71,7 +70,11 @@ public class AdminInitializer implements ApplicationRunner {
                 passwordEncoder.encode(password),
                 UserRole.ADMIN
         );
-        userRepository.save(admin);
-        log.info("Provisioned initial ADMIN account");
+        try {
+            userRepository.saveAndFlush(admin);
+            log.info("Provisioned initial ADMIN account");
+        } catch (DataIntegrityViolationException ex) {
+            log.info("Initial ADMIN account already provisioned by another instance");
+        }
     }
 }

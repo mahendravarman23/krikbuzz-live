@@ -67,10 +67,15 @@ export function ConnectionStatus({
           )}
 
         {connectionState === 'offline' && (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-800 px-2.5 py-0.5 font-medium text-slate-300 ring-1 ring-slate-700">
-            <WifiOff className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
-            <span>Offline — waiting for network</span>
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-800 px-2.5 py-0.5 font-semibold text-amber-200 ring-1 ring-amber-500/40">
+              <WifiOff className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+              <span>OFFLINE — Cached scorecard (not live)</span>
+            </span>
+            {formattedTime && (
+              <span className="text-slate-400">Last updated {formattedTime}</span>
+            )}
+          </div>
         )}
 
         {connectionState === 'error' && (

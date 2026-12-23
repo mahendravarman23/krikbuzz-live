@@ -1,17 +1,21 @@
 package com.krikbuzz.live.service;
 
+import com.krikbuzz.live.redis.RedisHealthTracker;
+import com.krikbuzz.live.redis.RedisSlidingWindowRateLimiter;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
 import java.time.Clock;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Thread-safe in-memory sliding-window rate limiter (5 attempts per 10 seconds per user).
- * Note: Single-instance only; multi-instance deployments require Redis-backed rate limiting.
+ * Thread-safe sliding-window rate limiter (5 attempts per 10 seconds per user).
+ * Uses atomic Redis Lua script when Redis is enabled, falling back to local memory.
  */
 @Component
 public class ChatRateLimiter {
@@ -38,20 +42,55 @@ public class ChatRateLimiter {
     private final int maxAttempts;
     private final long windowMs;
     private final Clock clock;
+    private final Optional<StringRedisTemplate> redisTemplate;
+    private final Optional<RedisHealthTracker> healthTracker;
 
     @Autowired
+    public ChatRateLimiter(
+            Optional<StringRedisTemplate> redisTemplate,
+            Optional<RedisHealthTracker> healthTracker
+    ) {
+        this(DEFAULT_MAX_ATTEMPTS, DEFAULT_WINDOW_MS, Clock.systemUTC(), redisTemplate, healthTracker);
+    }
+
     public ChatRateLimiter() {
-        this(DEFAULT_MAX_ATTEMPTS, DEFAULT_WINDOW_MS, Clock.systemUTC());
+        this(DEFAULT_MAX_ATTEMPTS, DEFAULT_WINDOW_MS, Clock.systemUTC(), Optional.empty(), Optional.empty());
     }
 
     public ChatRateLimiter(int maxAttempts, long windowMs, Clock clock) {
+        this(maxAttempts, windowMs, clock, Optional.empty(), Optional.empty());
+    }
+
+    public ChatRateLimiter(
+            int maxAttempts,
+            long windowMs,
+            Clock clock,
+            Optional<StringRedisTemplate> redisTemplate,
+            Optional<RedisHealthTracker> healthTracker
+    ) {
         this.maxAttempts = maxAttempts;
         this.windowMs = windowMs;
         this.clock = clock;
+        this.redisTemplate = redisTemplate;
+        this.healthTracker = healthTracker;
     }
 
     public Decision tryAcquire(UUID userId) {
         long now = clock.millis();
+        if (redisTemplate.isPresent()) {
+            Decision distributed = RedisSlidingWindowRateLimiter.tryAcquire(
+                    redisTemplate.get(),
+                    healthTracker.orElse(null),
+                    "krikbuzz:ratelimit:chat:",
+                    userId,
+                    now,
+                    windowMs,
+                    maxAttempts
+            );
+            if (distributed != null) {
+                return distributed;
+            }
+        }
         if (windows.size() > MAX_TRACKED_USERS) {
             evictExpired(now);
         }

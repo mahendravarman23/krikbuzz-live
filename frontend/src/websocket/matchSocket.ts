@@ -1,5 +1,6 @@
 import type { BallEvent, CommentaryUpdateEvent } from '../types/ball';
 import type { ChatMessageEvent } from '../types/chat';
+import type { AiInningsSummary } from '../types/summary';
 import { getWsBaseUrl } from '../utils/env';
 
 /**
@@ -67,6 +68,27 @@ export function parseCommentaryMessage(raw: string): CommentaryUpdateEvent | nul
       typeof parsed.commentary === 'string'
     ) {
       return parsed as CommentaryUpdateEvent;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Parses and validates an incoming WebSocket AI innings summary frame.
+ */
+export function parseInningsSummaryMessage(raw: string): AiInningsSummary | null {
+  try {
+    const parsed = JSON.parse(raw) as Partial<AiInningsSummary>;
+    if (
+      parsed &&
+      parsed.type === 'innings_summary' &&
+      typeof parsed.id === 'string' &&
+      typeof parsed.matchId === 'string' &&
+      Array.isArray(parsed.highlights)
+    ) {
+      return parsed as AiInningsSummary;
     }
     return null;
   } catch {

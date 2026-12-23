@@ -3,6 +3,7 @@ package com.krikbuzz.live;
 import com.krikbuzz.live.repository.BallRepository;
 import com.krikbuzz.live.repository.ChatMessageRepository;
 import com.krikbuzz.live.repository.InningsRepository;
+import com.krikbuzz.live.repository.InningsSummaryRepository;
 import com.krikbuzz.live.repository.LeaderboardRepository;
 import com.krikbuzz.live.repository.MatchCycleRepository;
 import com.krikbuzz.live.repository.MatchRepository;
@@ -33,6 +34,8 @@ class BackendApplicationTests {
     private MatchCycleRepository matchCycleRepository;
     @MockitoBean
     private InningsRepository inningsRepository;
+    @MockitoBean
+    private InningsSummaryRepository inningsSummaryRepository;
     @MockitoBean
     private PlayerRepository playerRepository;
     @MockitoBean

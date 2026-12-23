@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import {
+  ApiError,
   AUTH_TOKEN_STORAGE_KEY,
   registerUnauthorizedHandler,
 } from '../services/apiClient';
@@ -85,9 +86,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(profile);
         sessionStorage.setItem(USER_STORAGE_KEY, JSON.stringify(profile));
       })
-      .catch(() => {
+      .catch((err) => {
         if (!controller.signal.aborted) {
-          clearSession(true);
+          if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+            clearSession(true);
+          }
         }
       })
       .finally(() => {

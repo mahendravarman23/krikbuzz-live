@@ -418,3 +418,25 @@ erDiagram
 - **Broadcast Design System & Landmarks:** Preserved the deep-navy (`#060b16` / `#0b1324`) and high-contrast teal (`#2dd4bf`) dark theme with `tabular-nums` alignment, `prefers-reduced-motion` support, a keyboard-accessible "Skip to main content" link (`#main-content`), and explicit `Simulated Demo` labelling in `MatchHeader`.
 - **Match Section Navigation & Chase Progress:** Added `MatchSectionNav` (`#scorecard`, `#commentary`, `#predictions`, `#leaderboard`, `#fan-chat`, `#ask-match`) with `scroll-mt-24` offsets so sticky navigation never obscures anchored sections, plus an ARIA `progressbar` in `LiveScoreboard` during second-innings chases.
 - **Ask the Match Live Verification:** Verified `Who has taken the most wickets?`, `What is the current run rate?`, `How many runs are required?`, `Who won the previous match?`, and unsupported weather refusal (`grounded: false`) against live `demo` match state, alongside a 50-client WebSocket load run (`450/450` receipts, `0` missing/duplicates/out-of-order, `p50=18ms`, `p95=53ms`, `max=54ms`).
+
+## Phase 11: Distributed Redis Scaling, AI Innings Summaries, PWA & Voice
+
+### Redis Pub/Sub Topology & Failure Recovery
+- **Environment-Controlled Activation:** `REDIS_ENABLED=false` preserves single-instance mode cleanly; `REDIS_ENABLED=true` activates `RedisConfig` (`LettuceConnectionFactory` parsing `REDIS_URL` with `redis://`, `rediss://` TLS, and auth), `RedisMatchPublisher`, `RedisMatchSubscriber`, and `RedisSimulatorLeaderService`.
+- **After-Commit Fan-out & Ordering:** `BallBroadcastListener` dispatches locally on the origin instance after PostgreSQL commit and publishes `RedisEventEnvelope` (`BALL`, `COMMENTARY`, `CHAT`, `LEADERBOARD`, `INNINGS_SUMMARY`) to `krikbuzz:match:<id>`. Peer instances dispatch via `MatchWebSocketHub`'s per-match `contiguousBroadcastSeq` sequencer, which deduplicates and fetches any missing `seq` from PostgreSQL.
+- **Redis Outage & Reconnect Reconciliation:** `RedisHealthTracker` tracks Pub/Sub health honestly. During a Redis outage, origin instances fall back to local WebSocket dispatch and local sliding-window rate limiting without blocking the simulator. `RedisMatchSubscriber` pings Redis every 3s and triggers `MatchWebSocketHub.reconcileActiveChannelsFromDatabase()` upon recovery to replay missed balls from PostgreSQL.
+- **Simulator Coordination & Distributed Rate Limiting:** `MatchSimulationScheduler` supports dedicated `SIMULATOR_ENABLED=false` on peer nodes plus a Redis `SET NX PX` leader lease (`RedisSimulatorLeaderService`) backed by PostgreSQL's `SELECT ... FOR UPDATE` match-row lock. `ChatRateLimiter` and `AskRateLimiter` execute an atomic Redis Lua sliding-window script (`ZREMRANGEBYSCORE` + `ZCARD` + `ZADD` + `PEXPIRE`) across instances.
+
+### AI Innings Summaries (G2), PWA & Voice Ask
+- **Innings Summaries (`V6` `innings_summaries`):** `MatchLifecycleService` publishes `InningsCompletedEvent`; `InningsSummaryService` asynchronously generates 3 grounded highlights via `gemini-3.5-flash-lite`, validates all numbers/player names against stored facts, falls back to deterministic `FALLBACK` highlights on failure/rejection, persists idempotently (`uq_innings_summaries_innings`), and broadcasts `type: "innings_summary"` over WebSocket & Redis Pub/Sub.
+- **PWA & Offline Scorecard:** `manifest.webmanifest`, SVG app icons, and `sw.js` cache static assets and only the public `GET /api/matches/demo` scorecard (never auth, chat, predictions, or Ask). `useLiveMatch` caches the public scorecard in `localStorage` and displays `OFFLINE — Cached scorecard (not live)` with `Last updated` timestamp when offline, reconnecting with `since=<lastContiguousSeq>` when online.
+- **Voice Ask:** `AskMatchPanel` enables an optional `SpeechRecognition` microphone button only when supported, requesting permission on click and populating the input field before user submission.
+
+### Scaling Limitations at 100,000 Concurrent Fans
+- **WebSocket Connections & OS Limits:** 100k concurrent WebSockets exceed single-JVM socket/thread/heap capacity (~10k–25k per tuned node), requiring 5–10+ backend nodes behind an L7 WebSocket-aware load balancer (sticky/round-robin with `since=<seq>` reconnect).
+- **PostgreSQL Replay & Connection Pool:** Reconnect storms (e.g., 100k clients replaying simultaneously) would saturate a single PostgreSQL primary; production at 100k scale needs PgBouncer, read replicas for `GET /balls` replay, and Redis-cached recent ball windows.
+- **Redis Pub/Sub:** Single-node Redis Pub/Sub fans out every message to all subscribed backend nodes; at high match/chat volume, sharded Pub/Sub (Redis 7+ `SPUBLISH`/`SSUBSCRIBE`) or Kafka/NATS is needed.
+
+## Phase 12: Production Readiness & Test Report
+
+- Full verification matrix, security audit findings, load-test latencies, AI quota measurements, and headless Chrome responsive/offline results are documented in [docs/TEST_REPORT.md](docs/TEST_REPORT.md).

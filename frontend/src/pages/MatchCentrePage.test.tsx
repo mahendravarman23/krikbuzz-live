@@ -364,6 +364,11 @@ describe('MatchCentrePage with Native WebSocket', () => {
           new Response(JSON.stringify({ matchId: 'demo', messages: [] }), { status: 200 }),
         );
       }
+      if (url.includes('/summaries')) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ summaries: [] }), { status: 200 }),
+        );
+      }
       if (url.includes('/leaderboard')) {
         return Promise.resolve(
           new Response(JSON.stringify({ matchId: 'demo', limit: 25, leaderboard: [], currentUserEntry: null }), { status: 200 }),
@@ -492,6 +497,11 @@ describe('MatchCentrePage with Native WebSocket', () => {
           ),
         );
       }
+      if (url.includes('/summaries')) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ summaries: [] }), { status: 200 }),
+        );
+      }
       if (url.includes('/leaderboard')) {
         return Promise.resolve(
           new Response(JSON.stringify({ matchId: 'demo', limit: 25, leaderboard: [], currentUserEntry: null }), { status: 200 }),
@@ -548,6 +558,11 @@ describe('MatchCentrePage with Native WebSocket', () => {
             }),
             { status: 200 },
           ),
+        );
+      }
+      if (url.includes('/summaries')) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ summaries: [] }), { status: 200 }),
         );
       }
       if (url.includes('/leaderboard')) {

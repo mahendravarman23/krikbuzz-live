@@ -1,7 +1,42 @@
-import { HelpCircle, RefreshCw, Send } from 'lucide-react';
+import { HelpCircle, Mic, MicOff, RefreshCw, Send } from 'lucide-react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useAskMatch } from '../../hooks/useAskMatch';
+
+interface SpeechRecognitionAlternativeLike {
+  transcript: string;
+}
+
+interface SpeechRecognitionResultLike {
+  0: SpeechRecognitionAlternativeLike;
+}
+
+interface SpeechRecognitionEventLike {
+  results: ArrayLike<SpeechRecognitionResultLike>;
+}
+
+interface SpeechRecognitionLike {
+  lang: string;
+  interimResults: boolean;
+  maxAlternatives: number;
+  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
+  onerror: (() => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+}
+
+function getSpeechRecognitionConstructor():
+  | (new () => SpeechRecognitionLike)
+  | null {
+  if (typeof window === 'undefined') return null;
+  const w = window as unknown as {
+    SpeechRecognition?: new () => SpeechRecognitionLike;
+    webkitSpeechRecognition?: new () => SpeechRecognitionLike;
+  };
+  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
+}
 
 interface AskMatchPanelProps {
   matchId: string;
@@ -26,6 +61,43 @@ export function AskMatchPanel({ matchId }: AskMatchPanelProps) {
     submitQuestion,
     retry,
   } = useAskMatch(matchId);
+
+  const [isListening, setIsListening] = useState(false);
+  const [voiceError, setVoiceError] = useState<string | null>(null);
+  const speechSupported = getSpeechRecognitionConstructor() !== null;
+
+  const handleVoiceInput = () => {
+    const SpeechRec = getSpeechRecognitionConstructor();
+    if (!SpeechRec || isListening) {
+      return;
+    }
+    setVoiceError(null);
+    setIsListening(true);
+    try {
+      const recognition = new SpeechRec();
+      recognition.lang = 'en-US';
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
+      recognition.onresult = (event) => {
+        const transcript = event.results?.[0]?.[0]?.transcript?.trim() ?? '';
+        if (transcript) {
+          setQuestion(transcript);
+        }
+        setIsListening(false);
+      };
+      recognition.onerror = () => {
+        setVoiceError('Microphone unavailable or permission denied. You can type your question.');
+        setIsListening(false);
+      };
+      recognition.onend = () => {
+        setIsListening(false);
+      };
+      recognition.start();
+    } catch {
+      setVoiceError('Voice input could not be started. You can type your question.');
+      setIsListening(false);
+    }
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -93,6 +165,26 @@ export function AskMatchPanel({ matchId }: AskMatchPanelProps) {
                 disabled={isLoading}
                 className="min-w-0 flex-1 rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:border-teal-400 focus:outline-none focus:ring-1 focus:ring-teal-400 disabled:opacity-60"
               />
+              {speechSupported && (
+                <button
+                  type="button"
+                  onClick={handleVoiceInput}
+                  disabled={isLoading || isListening}
+                  aria-label={isListening ? 'Listening for question' : 'Speak your question'}
+                  title={isListening ? 'Listening...' : 'Speak your question'}
+                  className={`inline-flex items-center justify-center rounded-xl border px-3 py-2 text-sm transition focus:outline-none focus:ring-2 focus:ring-teal-400 disabled:opacity-50 ${
+                    isListening
+                      ? 'border-teal-400 bg-teal-500/20 text-teal-200'
+                      : 'border-slate-700 bg-slate-900 text-slate-200 hover:border-teal-500/60 hover:text-white'
+                  }`}
+                >
+                  {isListening ? (
+                    <MicOff className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <Mic className="h-4 w-4" aria-hidden="true" />
+                  )}
+                </button>
+              )}
               <button
                 type="submit"
                 disabled={isLoading || !question.trim()}
@@ -102,6 +194,12 @@ export function AskMatchPanel({ matchId }: AskMatchPanelProps) {
                 <span>{isLoading ? 'Asking...' : 'Ask'}</span>
               </button>
             </form>
+
+            {voiceError && (
+              <p role="status" className="text-xs text-amber-300">
+                {voiceError}
+              </p>
+            )}
 
             {error && (
               <div

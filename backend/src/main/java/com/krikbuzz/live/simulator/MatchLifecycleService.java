@@ -10,6 +10,7 @@ import com.krikbuzz.live.entity.Team;
 import com.krikbuzz.live.repository.InningsRepository;
 import com.krikbuzz.live.repository.MatchCycleRepository;
 import com.krikbuzz.live.repository.PlayerRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
@@ -27,22 +28,32 @@ public class MatchLifecycleService {
     private final MatchCycleRepository matchCycleRepository;
     private final PlayerRepository playerRepository;
     private final CricketRulesEngine rulesEngine;
+    private final ApplicationEventPublisher eventPublisher;
 
     public MatchLifecycleService(
             InningsRepository inningsRepository,
             MatchCycleRepository matchCycleRepository,
             PlayerRepository playerRepository,
-            CricketRulesEngine rulesEngine
+            CricketRulesEngine rulesEngine,
+            ApplicationEventPublisher eventPublisher
     ) {
         this.inningsRepository = inningsRepository;
         this.matchCycleRepository = matchCycleRepository;
         this.playerRepository = playerRepository;
         this.rulesEngine = rulesEngine;
+        this.eventPublisher = eventPublisher;
     }
 
     public void handleInningsCompletion(Match match, MatchCycle cycle, Innings completedInnings, Instant now) {
         completedInnings.complete(now);
         inningsRepository.save(completedInnings);
+        eventPublisher.publishEvent(new InningsCompletedEvent(
+                match.getId(),
+                cycle.getId(),
+                completedInnings.getId(),
+                cycle.getCycleNumber(),
+                completedInnings.getInningsNumber()
+        ));
 
         if (completedInnings.getInningsNumber() == 1) {
             startSecondInnings(cycle, completedInnings, now);

@@ -60,3 +60,9 @@ app:
     ask:
       rate-limit-per-minute: ${AI_ASK_RATE_LIMIT_PER_MINUTE:5}
       window-seconds: ${AI_ASK_WINDOW_SECONDS:60}
+  redis:
+    enabled: ${REDIS_ENABLED:false}
+    url: ${REDIS_URL:redis://localhost:6379}
+    channel-prefix: ${REDIS_CHANNEL_PREFIX:krikbuzz:match:}
+    leader-lock-enabled: ${REDIS_LEADER_LOCK_ENABLED:true}
+    leader-lock-ttl-ms: ${REDIS_LEADER_LOCK_TTL_MS:4000}

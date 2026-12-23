@@ -118,7 +118,8 @@ public class SecurityConfig {
                                 "/api/matches/*",
                                 "/api/matches/*/balls",
                                 "/api/matches/*/leaderboard",
-                                "/api/matches/*/chat"
+                                "/api/matches/*/chat",
+                                "/api/matches/*/summaries"
                         ).permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/matches/*/simulate").hasRole("ADMIN")
                         .requestMatchers(

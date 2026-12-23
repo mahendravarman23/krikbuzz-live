@@ -124,7 +124,11 @@ Open `http://localhost:5173` in your browser to see the Krikbuzz Live foundation
 | Fan chat, rate limit & AI moderation | **Implemented** | `POST/GET /api/matches/:id/chat`, 5/10s sliding window (`429`), Gemini moderation (`422`/`503`), WS `type: "chat"` |
 | AI commentary & Ask the Match | **Implemented** | Async batched Gemini commentary (`type: "commentary"`), grounded `POST /api/matches/:id/ask`, 5/min rate limit |
 | Broadcast UI/UX & Accessibility | **Implemented** | Simulated Demo badge, `MatchSectionNav` jump links, chase progress bar, skip-to-content link, WCAG AA dark theme |
-| Redis Pub/Sub | Planned (Phase 11+) | Multi-instance distributed pub/sub & rate limiting |
+| Redis Pub/Sub Scaling & Leader Lock | **Implemented** | Cross-instance Pub/Sub (`BALL`, `COMMENTARY`, `CHAT`, `LEADERBOARD`, `INNINGS_SUMMARY`), Lua rate limits, DB reconciliation |
+| AI Innings Summaries (G2) | **Implemented** | `V6` `innings_summaries`, async 3-highlight Gemini generation + grounded validation + honest `FALLBACK` |
+| PWA & Offline Scorecard | **Implemented** | `manifest.webmanifest`, `sw.js`, cached public scorecard with `OFFLINE — Cached scorecard (not live)` + online replay |
+| Voice Ask the Match | **Implemented** | Optional browser `SpeechRecognition` mic button populating question input before confirmation |
+| Wicket Web Push (VAPID) | Deferred | Secondary bonus feature not implemented in this phase |
 
 ## Testing & Build Commands
 
@@ -147,7 +151,20 @@ npm run build
 ```powershell
 node scripts/ws-load-test.mjs --url http://localhost:8080 --clients 50 --deliveries 20
 ```
-- **Local Benchmark (50 clients × 20 deliveries):** `1000/1000` receipts, `0` missing, `0` duplicates, `0` out-of-order, `p50=12ms`, `p95=23ms`, `p99=52ms`, `max=52ms`, `0` deliveries `>1000ms`. Reconnect test (`5/5` clients): `0` missing, `0` duplicates, `0` out-of-order.
+- **Single-Instance Benchmark (50 clients × 20 deliveries):** `1000/1000` receipts, `0` missing, `0` duplicates, `0` out-of-order, `p50=12ms`, `p95=23ms`, `p99=52ms`, `max=52ms`.
+- **Two-Instance Redis Pub/Sub Benchmark (`8081` + `8082`, 25 + 25 clients × 20 live deliveries):** `1000/1000` receipts, `0` missing, `0` duplicates, `0` out-of-order, `p50=14ms`, `p95=45ms`, `p99=117ms`, `max=118ms`, cross-instance reconnect `10/10` strictly increasing, distributed rate limit `429` on 6th attempt across `8081`/`8082`.
+
+### Two-Instance Local Startup (PowerShell 5.1)
+Requires PostgreSQL and Redis running (e.g. `redis://localhost:6379`):
+```powershell
+# Terminal 1 (Simulator + WebSocket Instance A on 8081)
+$env:SERVER_PORT="8081"; $env:SIMULATOR_ENABLED="true"; $env:REDIS_ENABLED="true"; $env:REDIS_URL="redis://localhost:6379"
+cd backend; .\mvnw.cmd spring-boot:run
+
+# Terminal 2 (WebSocket Instance B on 8082)
+$env:SERVER_PORT="8082"; $env:SIMULATOR_ENABLED="false"; $env:REDIS_ENABLED="true"; $env:REDIS_URL="redis://localhost:6379"
+cd backend; .\mvnw.cmd spring-boot:run
+```
 
 ## AI Usage Log
 
@@ -158,3 +175,5 @@ node scripts/ws-load-test.mjs --url http://localhost:8080 --clients 50 --deliver
 - **Phase 8:** Used AI coding assistant to implement `ChatRateLimiter` (5/10s sliding window), `GeminiClient` (`RestClient` + `x-goog-api-key` + `gemini-3.5-flash-lite`), `ModerationService` (structured JSON + fail-closed `503`), `ChatService`/`ChatController`, `type: "chat"` WebSocket multiplexing, React `ChatPanel`/`ChatComposer`, and backend/frontend tests.
 - **Phase 9:** Used AI coding assistant to implement `V5__ai_commentary_fields.sql`, `CommentaryProperties`/`CommentaryInput`/`CommentaryValidator`/`CommentaryService`/`CommentaryWorker`, `type: "commentary"` WebSocket updates, `AskProperties`/`AskRateLimiter`/`AskSnapshotLoader`/`AskService`/`AskController` (`POST /api/matches/:id/ask`), React `AskMatchPanel` + `BallByBallFeed` AI/pending distinction, and unit/integration/live Gemini + 50-client WebSocket regression verification.
 - **Phase 10:** Used AI coding assistant to refine the broadcast UI/UX and accessibility (`MainLayout` skip-to-content link and main landmark, `MatchHeader` `Simulated Demo` badge, `LiveScoreboard` chase progress bar, `MatchSectionNav` accessible section links with `scroll-mt-24`, `AccessibilityAndLayout.test.tsx`), verify all remaining Ask the Match questions against live PostgreSQL state, and re-run frontend, backend, and 50-client WebSocket regression checks.
+- **Phase 11:** Used AI coding assistant to implement Redis Pub/Sub cross-instance broadcasting (`RedisConfig`, `RedisMatchPublisher`, `RedisMatchSubscriber`, `RedisSimulatorLeaderService`, `RedisHealthTracker`, `RedisSlidingWindowRateLimiter`), `V6__innings_summaries_and_push.sql` + `InningsSummaryService`/`InningsSummaryController`, PWA (`manifest.webmanifest`, `sw.js`, offline scorecard cache in `useLiveMatch`), Voice Ask (`AskMatchPanel`), `RedisAndInningsSummaryIntegrationTest`, and two-instance (`8081` + `8082`) 50-client WebSocket verification.
+- **Phase 12:** Used AI coding assistant to fix `sw.js` production JS/CSS precaching and navigation fallback, execute the full security/secret/dependency audit, run `.\mvnw.cmd clean verify`, `npm run test`, `npm run build`, headless Chrome responsive (`360px`–`1440px`) + PWA offline-reload verification, live API/AI/restart persistence checks, and author [docs/TEST_REPORT.md](docs/TEST_REPORT.md).

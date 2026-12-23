@@ -119,12 +119,15 @@ public class MatchWebSocketHub {
     }
 
     public void notifyCommentaryUpdatedAsync(String matchId, CommentaryUpdatedEvent event) {
+        notifyRawJsonAsync(matchId, serializeObject(event.toWsMessage()));
+    }
+
+    public void notifyRawJsonAsync(String matchId, String json) {
         MatchChannel channel = channels.get(matchId);
         if (channel == null || channel.sessions.isEmpty()) {
             return;
         }
         writerExecutor.execute(() -> {
-            String json = serializeObject(event.toWsMessage());
             Set<String> sessionIds = Set.copyOf(channel.sessions.keySet());
             for (String id : sessionIds) {
                 WebSocketSessionClient client = channel.sessions.get(id);
@@ -133,6 +136,10 @@ public class MatchWebSocketHub {
                 }
             }
         });
+    }
+
+    public void reconcileActiveChannelsFromDatabase() {
+        recoverActiveChannels();
     }
 
     /**

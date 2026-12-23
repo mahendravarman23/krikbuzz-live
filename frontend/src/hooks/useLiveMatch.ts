@@ -3,11 +3,13 @@ import { fetchBallsSince, fetchMatchDetail } from '../services/matchService';
 import type { BallEvent, CommentaryUpdateEvent } from '../types/ball';
 import type { ChatMessageEvent } from '../types/chat';
 import type { MatchDetail } from '../types/match';
+import type { AiInningsSummary } from '../types/summary';
 import {
   buildMatchWebSocketUrl,
   parseBallMessage,
   parseChatMessage,
   parseCommentaryMessage,
+  parseInningsSummaryMessage,
 } from '../websocket/matchSocket';
 
 export type MatchConnectionState =
@@ -34,6 +36,35 @@ const MAX_RETAINED_BALLS = 120;
 const BASE_RECONNECT_DELAY_MS = 1000;
 const MAX_RECONNECT_DELAY_MS = 15000;
 const FALLBACK_POLL_INTERVAL_MS = 4000;
+const OFFLINE_SCORECARD_KEY_PREFIX = 'krikbuzz_offline_scorecard_';
+
+function saveOfflineScorecard(matchId: string, detail: MatchDetail): void {
+  try {
+    localStorage.setItem(
+      `${OFFLINE_SCORECARD_KEY_PREFIX}${matchId}`,
+      JSON.stringify({ match: detail, cachedAt: new Date().toISOString() }),
+    );
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function loadOfflineScorecard(
+  matchId: string,
+): { match: MatchDetail; cachedAt: Date } | null {
+  try {
+    const raw = localStorage.getItem(`${OFFLINE_SCORECARD_KEY_PREFIX}${matchId}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { match?: MatchDetail; cachedAt?: string };
+    if (!parsed?.match || !isValidMatchDetail(parsed.match)) return null;
+    return {
+      match: parsed.match,
+      cachedAt: parsed.cachedAt ? new Date(parsed.cachedAt) : new Date(),
+    };
+  } catch {
+    return null;
+  }
+}
 
 function isValidMatchDetail(data: unknown): data is MatchDetail {
   if (!data || typeof data !== 'object') {
@@ -121,6 +152,7 @@ function computeReconnectDelayMs(attempt: number): number {
 export function useLiveMatch(
   matchId: string,
   onChatMessage?: (msg: ChatMessageEvent) => void,
+  onInningsSummary?: (summary: AiInningsSummary) => void,
 ): UseLiveMatchResult {
   const [match, setMatch] = useState<MatchDetail | null>(null);
   const [balls, setBalls] = useState<BallEvent[]>([]);
@@ -332,6 +364,14 @@ export function useLiveMatch(
           return;
         }
 
+        const summaryMsg = parseInningsSummaryMessage(raw);
+        if (summaryMsg) {
+          if (summaryMsg.matchId === matchId) {
+            onInningsSummary?.(summaryMsg);
+          }
+          return;
+        }
+
         const ball = parseBallMessage(raw);
         if (!ball || ball.matchId !== matchId) {
           return;
@@ -449,6 +489,26 @@ export function useLiveMatch(
     const controller = new AbortController();
     abortControllerRef.current = controller;
 
+    const isOfflineNow =
+      typeof navigator !== 'undefined' && navigator.onLine === false;
+    if (isOfflineNow) {
+      const cached = loadOfflineScorecard(matchId);
+      if (cached) {
+        snapshotLastSeqRef.current = cached.match.lastSeq;
+        currentCycleRef.current = cached.match.currentCycle;
+        currentInningsRef.current = cached.match.currentInnings?.inningsNumber ?? null;
+        lastContiguousSeqRef.current = cached.match.lastSeq;
+        setMatch(cached.match);
+        setLastUpdatedAt(cached.cachedAt);
+        setIsStale(true);
+        setConnectionState('offline');
+        return;
+      }
+      setConnectionState('offline');
+      setErrorMessage('You are offline and no cached scorecard is available.');
+      return;
+    }
+
     try {
       const detail = await fetchMatchDetail(matchId, controller.signal);
       if (!mountedRef.current) {
@@ -459,16 +519,22 @@ export function useLiveMatch(
       }
 
       const sinceWindow = Math.max(0, detail.lastSeq - INITIAL_HISTORY_WINDOW);
-      const replay = await fetchBallsSince(
-        matchId,
-        sinceWindow,
-        controller.signal,
-      );
-      if (!mountedRef.current) {
-        return;
+      let initialBalls: BallEvent[] = [];
+      try {
+        const replay = await fetchBallsSince(
+          matchId,
+          sinceWindow,
+          controller.signal,
+        );
+        if (!mountedRef.current) {
+          return;
+        }
+        initialBalls = Array.isArray(replay?.balls) ? replay.balls : [];
+      } catch {
+        if (controller.signal.aborted || !mountedRef.current) {
+          return;
+        }
       }
-
-      const initialBalls = Array.isArray(replay?.balls) ? replay.balls : [];
       seenSeqsRef.current = new Set(initialBalls.map((b) => b.seq));
       const contiguousCursor =
         initialBalls.length > 0
@@ -482,6 +548,7 @@ export function useLiveMatch(
       hasLoadedOnceRef.current = true;
 
       setMatch(detail);
+      saveOfflineScorecard(matchId, detail);
       setBalls(mergeBalls([], initialBalls));
       setLastUpdatedAt(new Date());
       setIsStale(false);
@@ -494,11 +561,19 @@ export function useLiveMatch(
       const message =
         err instanceof Error ? err.message : 'Unable to connect to match server.';
       setErrorMessage(message);
-      if (hasLoadedOnceRef.current) {
+      const isOffline =
+        typeof navigator !== 'undefined' && navigator.onLine === false;
+      const cached = isOffline ? loadOfflineScorecard(matchId) : null;
+      if (cached) {
+        setMatch(cached.match);
+        setLastUpdatedAt(cached.cachedAt);
         setIsStale(true);
-        setConnectionState('reconnecting');
+        setConnectionState('offline');
+      } else if (hasLoadedOnceRef.current) {
+        setIsStale(true);
+        setConnectionState(isOffline ? 'offline' : 'reconnecting');
       } else {
-        setConnectionState('error');
+        setConnectionState(isOffline ? 'offline' : 'error');
       }
     } finally {
       if (abortControllerRef.current === controller) {
@@ -523,7 +598,12 @@ export function useLiveMatch(
       if (!mountedRef.current) return;
       reconnectAttemptRef.current = 0;
       clearTimers();
-      connectSocket(lastContiguousSeqRef.current);
+      if (!hasLoadedOnceRef.current) {
+        void initializeAndConnect();
+      } else {
+        void syncSnapshot();
+        connectSocket(lastContiguousSeqRef.current);
+      }
     };
 
     const handleOffline = () => {

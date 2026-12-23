@@ -2,6 +2,8 @@ import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { LiveScoreboard } from '../components/match/LiveScoreboard';
+import { ConnectionStatus } from '../components/match/ConnectionStatus';
+import { InningsSummariesPanel } from '../components/match/InningsSummariesPanel';
 import { MatchHeader } from '../components/match/MatchHeader';
 import { MatchSectionNav } from '../components/match/MatchSectionNav';
 import { AuthProvider } from '../context/AuthContext';
@@ -104,5 +106,50 @@ describe('Phase 10 Accessibility, Navigation and Broadcast UI', () => {
     expect(bar).toHaveAttribute('aria-valuemin', '0');
     expect(bar).toHaveAttribute('aria-valuemax', '90');
     expect(bar).toHaveAttribute('aria-valuenow', '45');
+  });
+
+  it('renders honest offline cached scorecard banner and innings summaries', () => {
+    render(
+      <>
+        <ConnectionStatus
+          connectionState="offline"
+          isStale={true}
+          lastUpdatedAt={new Date('2026-12-23T05:00:00Z')}
+          errorMessage={null}
+          onRetry={() => {}}
+        />
+        <InningsSummariesPanel
+          summaries={[
+            {
+              type: 'innings_summary',
+              id: 's1',
+              matchId: 'demo',
+              cycle: 1,
+              innings: 1,
+              battingTeamShort: 'MUM',
+              totalRuns: 88,
+              wickets: 4,
+              overs: '10.0',
+              highlights: [
+                'Mumbai Mavericks posted 88/4 in 10.0 overs.',
+                'Kabir Sawant scored 34 runs off 20 balls.',
+                'Nitin Kamath took 2 wickets for 16 runs.',
+              ],
+              source: 'AI',
+              createdAt: '2026-12-23T05:00:00Z',
+            },
+          ]}
+        />
+      </>,
+    );
+
+    expect(
+      screen.getByText(/OFFLINE — Cached scorecard \(not live\)/i),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Last updated/i)).toBeInTheDocument();
+    expect(screen.getByText('AI Summary')).toBeInTheDocument();
+    expect(
+      screen.getByText(/Kabir Sawant scored 34 runs off 20 balls/i),
+    ).toBeInTheDocument();
   });
 });
