@@ -123,7 +123,8 @@ Open `http://localhost:5173` in your browser to see the Krikbuzz Live foundation
 | Over predictions & leaderboard | **Implemented** | `POST /api/matches/:id/predictions`, `GET /predictions/me`, `GET /leaderboard`, atomic lock/score/void |
 | Fan chat, rate limit & AI moderation | **Implemented** | `POST/GET /api/matches/:id/chat`, 5/10s sliding window (`429`), Gemini moderation (`422`/`503`), WS `type: "chat"` |
 | AI commentary & Ask the Match | **Implemented** | Async batched Gemini commentary (`type: "commentary"`), grounded `POST /api/matches/:id/ask`, 5/min rate limit |
-| Redis Pub/Sub | Planned (Phase 10+) | Multi-instance distributed pub/sub & rate limiting |
+| Broadcast UI/UX & Accessibility | **Implemented** | Simulated Demo badge, `MatchSectionNav` jump links, chase progress bar, skip-to-content link, WCAG AA dark theme |
+| Redis Pub/Sub | Planned (Phase 11+) | Multi-instance distributed pub/sub & rate limiting |
 
 ## Testing & Build Commands
 
@@ -156,3 +157,4 @@ node scripts/ws-load-test.mjs --url http://localhost:8080 --clients 50 --deliver
 - **Phase 7:** Used AI coding assistant to implement `PredictionScoringRules`, `PredictionScoringService`, `PredictionService`, `PredictionController`, `LeaderboardService`, `LeaderboardController`, `BallResponse.leaderboardChanged`, React `PredictionCard`/`PredictionHistory`/`Leaderboard` components, and PostgreSQL concurrency + Vitest integration tests.
 - **Phase 8:** Used AI coding assistant to implement `ChatRateLimiter` (5/10s sliding window), `GeminiClient` (`RestClient` + `x-goog-api-key` + `gemini-3.5-flash-lite`), `ModerationService` (structured JSON + fail-closed `503`), `ChatService`/`ChatController`, `type: "chat"` WebSocket multiplexing, React `ChatPanel`/`ChatComposer`, and backend/frontend tests.
 - **Phase 9:** Used AI coding assistant to implement `V5__ai_commentary_fields.sql`, `CommentaryProperties`/`CommentaryInput`/`CommentaryValidator`/`CommentaryService`/`CommentaryWorker`, `type: "commentary"` WebSocket updates, `AskProperties`/`AskRateLimiter`/`AskSnapshotLoader`/`AskService`/`AskController` (`POST /api/matches/:id/ask`), React `AskMatchPanel` + `BallByBallFeed` AI/pending distinction, and unit/integration/live Gemini + 50-client WebSocket regression verification.
+- **Phase 10:** Used AI coding assistant to refine the broadcast UI/UX and accessibility (`MainLayout` skip-to-content link and main landmark, `MatchHeader` `Simulated Demo` badge, `LiveScoreboard` chase progress bar, `MatchSectionNav` accessible section links with `scroll-mt-24`, `AccessibilityAndLayout.test.tsx`), verify all remaining Ask the Match questions against live PostgreSQL state, and re-run frontend, backend, and 50-client WebSocket regression checks.

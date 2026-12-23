@@ -9,6 +9,7 @@ import { ConnectionStatus } from '../components/match/ConnectionStatus';
 import { LiveScoreboard } from '../components/match/LiveScoreboard';
 import { MatchHeader } from '../components/match/MatchHeader';
 import { MatchResult } from '../components/match/MatchResult';
+import { MatchSectionNav } from '../components/match/MatchSectionNav';
 import { RecentDeliveries } from '../components/match/RecentDeliveries';
 import { Leaderboard } from '../components/predictions/Leaderboard';
 import { PredictionCard } from '../components/predictions/PredictionCard';
@@ -67,6 +68,10 @@ export function MatchCentrePage() {
 
   const lastHandledSeqRef = useRef<number>(-1);
   const lastOverKeyRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    document.title = 'Krikbuzz Live — Match Centre';
+  }, []);
 
   useEffect(() => {
     const latest = balls.length > 0 ? balls[balls.length - 1] : null;
@@ -161,45 +166,59 @@ export function MatchCentrePage() {
             currentInningsNumber={match.currentInnings?.inningsNumber ?? null}
           />
 
+          <MatchSectionNav />
+
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
             <div className="space-y-5 lg:col-span-7">
-              <BattingScorecard battingStats={match.battingStats} />
-              <BowlingScorecard bowlingStats={match.bowlingStats} />
-              <BallByBallFeed balls={balls} />
+              <div id="scorecard" className="space-y-5 scroll-mt-24">
+                <BattingScorecard battingStats={match.battingStats} />
+                <BowlingScorecard bowlingStats={match.bowlingStats} />
+              </div>
+              <div id="commentary" className="scroll-mt-24">
+                <BallByBallFeed balls={balls} />
+              </div>
             </div>
 
             <div className="space-y-5 lg:col-span-5">
-              <PredictionCard
-                match={match}
-                predictionState={predictionState}
-                predictions={predictions}
-                isSubmitting={isSubmitting}
-                submitError={submitError}
-                onSubmit={submitPrediction}
-              />
-              <AskMatchPanel matchId="demo" />
-              <PredictionHistory predictions={predictions} />
-              <Leaderboard
-                entries={leaderboardEntries}
-                currentUserEntry={currentUserEntry}
-                isLoading={isLeaderboardLoading}
-                error={leaderboardError}
-                onRetry={() => {
-                  void refreshLeaderboard();
-                }}
-              />
-              <ChatPanel
-                messages={chatMessages}
-                isLoading={isChatLoading}
-                isSending={isChatSending}
-                loadError={chatLoadError}
-                sendError={chatSendError}
-                connectionState={connectionState}
-                onSend={sendChatMessage}
-                onRetry={() => {
-                  void refreshChatHistory();
-                }}
-              />
+              <div id="predictions" className="space-y-5 scroll-mt-24">
+                <PredictionCard
+                  match={match}
+                  predictionState={predictionState}
+                  predictions={predictions}
+                  isSubmitting={isSubmitting}
+                  submitError={submitError}
+                  onSubmit={submitPrediction}
+                />
+                <PredictionHistory predictions={predictions} />
+              </div>
+              <div id="ask-match" className="scroll-mt-24">
+                <AskMatchPanel matchId="demo" />
+              </div>
+              <div id="leaderboard" className="scroll-mt-24">
+                <Leaderboard
+                  entries={leaderboardEntries}
+                  currentUserEntry={currentUserEntry}
+                  isLoading={isLeaderboardLoading}
+                  error={leaderboardError}
+                  onRetry={() => {
+                    void refreshLeaderboard();
+                  }}
+                />
+              </div>
+              <div id="fan-chat" className="scroll-mt-24">
+                <ChatPanel
+                  messages={chatMessages}
+                  isLoading={isChatLoading}
+                  isSending={isChatSending}
+                  loadError={chatLoadError}
+                  sendError={chatSendError}
+                  connectionState={connectionState}
+                  onSend={sendChatMessage}
+                  onRetry={() => {
+                    void refreshChatHistory();
+                  }}
+                />
+              </div>
             </div>
           </div>
         </>

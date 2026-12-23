@@ -105,6 +105,32 @@ export function LiveScoreboard({ match }: LiveScoreboardProps) {
               </span>
             )}
           </div>
+
+          {innings.targetRuns !== null && innings.targetRuns > 0 && (
+            <div className="pt-1 max-w-md">
+              <div className="flex justify-between text-[11px] text-slate-400 mb-1 tabular-nums">
+                <span>Chase Progress</span>
+                <span>
+                  {innings.totalRuns} / {innings.targetRuns}
+                </span>
+              </div>
+              <div
+                role="progressbar"
+                aria-label="Chase progress"
+                aria-valuemin={0}
+                aria-valuemax={innings.targetRuns}
+                aria-valuenow={Math.min(innings.totalRuns, innings.targetRuns)}
+                className="h-2 w-full overflow-hidden rounded-full bg-slate-800"
+              >
+                <div
+                  className="h-full rounded-full bg-teal-400 transition-all duration-300"
+                  style={{
+                    width: `${Math.min(100, Math.round((innings.totalRuns / innings.targetRuns) * 100))}%`,
+                  }}
+                />
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:min-w-[430px]">

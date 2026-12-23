@@ -50,6 +50,9 @@ export function MatchHeader({ match, isStale, onSimulated }: MatchHeaderProps) {
             <Radio className="h-3 w-3" aria-hidden="true" />
             <span>{match.status}</span>
           </span>
+          <span className="rounded-md bg-indigo-500/15 px-2 py-0.5 text-xs font-medium text-indigo-200 ring-1 ring-indigo-500/30">
+            Simulated Demo
+          </span>
           <span className="rounded-md bg-slate-800/90 px-2 py-0.5 text-xs font-medium text-slate-300">
             Cycle #{match.currentCycle}
           </span>

@@ -412,3 +412,9 @@ erDiagram
 
 ### Phase 9 Verification Summary (`gemini-3.5-flash-lite` & 50-Client Benchmark)
 - **50-Client WebSocket Regression (with active simulator + AI commentary worker):** `50/50` connected, `500/500` expected ball receipts (`maxSeq=10`), `0` missing, `0` duplicates, `0` out-of-order, `p50=18ms`, `p95=330ms`, `p99=378ms`, `max=391ms` (all `< 1000ms`), `9/10` balls `READY` (`1` pending in-flight, `0` failed), `9` `type: "commentary"` broadcasts.
+
+## Phase 10: UI/UX Enhancement & Accessibility
+
+- **Broadcast Design System & Landmarks:** Preserved the deep-navy (`#060b16` / `#0b1324`) and high-contrast teal (`#2dd4bf`) dark theme with `tabular-nums` alignment, `prefers-reduced-motion` support, a keyboard-accessible "Skip to main content" link (`#main-content`), and explicit `Simulated Demo` labelling in `MatchHeader`.
+- **Match Section Navigation & Chase Progress:** Added `MatchSectionNav` (`#scorecard`, `#commentary`, `#predictions`, `#leaderboard`, `#fan-chat`, `#ask-match`) with `scroll-mt-24` offsets so sticky navigation never obscures anchored sections, plus an ARIA `progressbar` in `LiveScoreboard` during second-innings chases.
+- **Ask the Match Live Verification:** Verified `Who has taken the most wickets?`, `What is the current run rate?`, `How many runs are required?`, `Who won the previous match?`, and unsupported weather refusal (`grounded: false`) against live `demo` match state, alongside a 50-client WebSocket load run (`450/450` receipts, `0` missing/duplicates/out-of-order, `p50=18ms`, `p95=53ms`, `max=54ms`).
