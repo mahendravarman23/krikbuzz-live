@@ -46,8 +46,11 @@ export function BallByBallFeed({ balls }: BallByBallFeedProps) {
         <ul className="divide-y divide-slate-800/70 max-h-[520px] overflow-y-auto">
           {newestFirst.map((ball) => {
             const badge = getDeliveryBadge(ball);
-            const description =
-              ball.commentary ?? buildRuleBasedDescription(ball);
+            const hasAiCommentary =
+              Boolean(ball.commentary && ball.commentary.trim().length > 0);
+            const isPendingAi =
+              !hasAiCommentary && ball.commentaryStatus !== 'FAILED';
+            const fallbackDescription = buildRuleBasedDescription(ball);
 
             return (
               <li
@@ -70,7 +73,23 @@ export function BallByBallFeed({ balls }: BallByBallFeedProps) {
                       Score: <strong className="text-slate-200">{ball.scoreAfter}/{ball.wicketsAfter}</strong> ({ball.overs})
                     </span>
                   </div>
-                  <p className="text-sm text-slate-200">{description}</p>
+                  {hasAiCommentary ? (
+                    <div className="flex items-start gap-2">
+                      <span className="mt-0.5 shrink-0 rounded bg-teal-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-teal-300 border border-teal-500/30">
+                        AI
+                      </span>
+                      <p className="text-sm text-slate-100">{ball.commentary}</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-0.5">
+                      <p className="text-sm text-slate-300">{fallbackDescription}</p>
+                      <p className="text-[11px] text-slate-500">
+                        {isPendingAi
+                          ? 'AI commentary pending'
+                          : 'Rule-based summary (AI commentary unavailable)'}
+                      </p>
+                    </div>
+                  )}
                 </div>
               </li>
             );

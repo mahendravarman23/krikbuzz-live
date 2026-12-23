@@ -1,6 +1,7 @@
 import { RefreshCw } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { ChatPanel } from '../components/chat/ChatPanel';
+import { AskMatchPanel } from '../components/match/AskMatchPanel';
 import { BallByBallFeed } from '../components/match/BallByBallFeed';
 import { BattingScorecard } from '../components/match/BattingScorecard';
 import { BowlingScorecard } from '../components/match/BowlingScorecard';
@@ -176,6 +177,7 @@ export function MatchCentrePage() {
                 submitError={submitError}
                 onSubmit={submitPrediction}
               />
+              <AskMatchPanel matchId="demo" />
               <PredictionHistory predictions={predictions} />
               <Leaderboard
                 entries={leaderboardEntries}

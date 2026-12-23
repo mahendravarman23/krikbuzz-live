@@ -19,3 +19,6 @@ app:
     enabled: false
     interval-ms: 2000
     match-id: demo
+  ai:
+    commentary:
+      enabled: false

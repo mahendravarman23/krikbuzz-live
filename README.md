@@ -122,7 +122,8 @@ Open `http://localhost:5173` in your browser to see the Krikbuzz Live foundation
 | Live Match Centre UI | **Implemented** | Scoreboard, scorecards, recent deliveries, ball-by-ball feed, native WebSocket + exponential backoff, ADMIN simulate button |
 | Over predictions & leaderboard | **Implemented** | `POST /api/matches/:id/predictions`, `GET /predictions/me`, `GET /leaderboard`, atomic lock/score/void |
 | Fan chat, rate limit & AI moderation | **Implemented** | `POST/GET /api/matches/:id/chat`, 5/10s sliding window (`429`), Gemini moderation (`422`/`503`), WS `type: "chat"` |
-| AI commentary, Ask the Match & Redis | Planned (Phase 9+) | Async ball commentary, grounded match Q&A, distributed Redis Pub/Sub |
+| AI commentary & Ask the Match | **Implemented** | Async batched Gemini commentary (`type: "commentary"`), grounded `POST /api/matches/:id/ask`, 5/min rate limit |
+| Redis Pub/Sub | Planned (Phase 10+) | Multi-instance distributed pub/sub & rate limiting |
 
 ## Testing & Build Commands
 
@@ -154,3 +155,4 @@ node scripts/ws-load-test.mjs --url http://localhost:8080 --clients 50 --deliver
 - **Phase 6:** Used AI coding assistant to implement `WebSocketConfig`, `MatchHandshakeInterceptor`, `MatchWebSocketHandler`, `MatchWebSocketHub`, `WebSocketSessionClient`, `BallBroadcastListener`, frontend `matchSocket.ts` + `useLiveMatch.ts` native WebSocket client, `WebSocketIntegrationTest`, and `scripts/ws-load-test.mjs`. All tests and the 50-client load benchmark were executed locally.
 - **Phase 7:** Used AI coding assistant to implement `PredictionScoringRules`, `PredictionScoringService`, `PredictionService`, `PredictionController`, `LeaderboardService`, `LeaderboardController`, `BallResponse.leaderboardChanged`, React `PredictionCard`/`PredictionHistory`/`Leaderboard` components, and PostgreSQL concurrency + Vitest integration tests.
 - **Phase 8:** Used AI coding assistant to implement `ChatRateLimiter` (5/10s sliding window), `GeminiClient` (`RestClient` + `x-goog-api-key` + `gemini-3.5-flash-lite`), `ModerationService` (structured JSON + fail-closed `503`), `ChatService`/`ChatController`, `type: "chat"` WebSocket multiplexing, React `ChatPanel`/`ChatComposer`, and backend/frontend tests.
+- **Phase 9:** Used AI coding assistant to implement `V5__ai_commentary_fields.sql`, `CommentaryProperties`/`CommentaryInput`/`CommentaryValidator`/`CommentaryService`/`CommentaryWorker`, `type: "commentary"` WebSocket updates, `AskProperties`/`AskRateLimiter`/`AskSnapshotLoader`/`AskService`/`AskController` (`POST /api/matches/:id/ask`), React `AskMatchPanel` + `BallByBallFeed` AI/pending distinction, and unit/integration/live Gemini + 50-client WebSocket regression verification.

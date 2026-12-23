@@ -1,4 +1,4 @@
-import type { BallEvent } from '../types/ball';
+import type { BallEvent, CommentaryUpdateEvent } from '../types/ball';
 import type { ChatMessageEvent } from '../types/chat';
 import { getWsBaseUrl } from '../utils/env';
 
@@ -45,6 +45,28 @@ export function parseChatMessage(raw: string): ChatMessageEvent | null {
       typeof parsed.text === 'string'
     ) {
       return parsed as ChatMessageEvent;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Parses and validates an incoming WebSocket AI commentary update frame.
+ */
+export function parseCommentaryMessage(raw: string): CommentaryUpdateEvent | null {
+  try {
+    const parsed = JSON.parse(raw) as Partial<CommentaryUpdateEvent>;
+    if (
+      parsed &&
+      parsed.type === 'commentary' &&
+      typeof parsed.matchId === 'string' &&
+      typeof parsed.ballSeq === 'number' &&
+      Number.isInteger(parsed.ballSeq) &&
+      typeof parsed.commentary === 'string'
+    ) {
+      return parsed as CommentaryUpdateEvent;
     }
     return null;
   } catch {

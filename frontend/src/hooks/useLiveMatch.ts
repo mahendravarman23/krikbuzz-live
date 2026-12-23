@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchBallsSince, fetchMatchDetail } from '../services/matchService';
-import type { BallEvent } from '../types/ball';
+import type { BallEvent, CommentaryUpdateEvent } from '../types/ball';
 import type { ChatMessageEvent } from '../types/chat';
 import type { MatchDetail } from '../types/match';
 import {
   buildMatchWebSocketUrl,
   parseBallMessage,
   parseChatMessage,
+  parseCommentaryMessage,
 } from '../websocket/matchSocket';
 
 export type MatchConnectionState =
@@ -138,6 +139,7 @@ export function useLiveMatch(
   const resyncInFlightRef = useRef<boolean>(false);
 
   const snapshotLastSeqRef = useRef<number>(-1);
+  const pendingCommentaryRef = useRef<Map<number, CommentaryUpdateEvent>>(new Map());
   const lastContiguousSeqRef = useRef<number>(0);
   const currentCycleRef = useRef<number | null>(null);
   const currentInningsRef = useRef<number | null>(null);
@@ -304,9 +306,47 @@ export function useLiveMatch(
           return;
         }
 
+        const commentaryMsg = parseCommentaryMessage(raw);
+        if (commentaryMsg) {
+          if (commentaryMsg.matchId === matchId) {
+            setBalls((prev) => {
+              const exists = prev.some(
+                (b) => b.matchId === commentaryMsg.matchId && b.seq === commentaryMsg.ballSeq,
+              );
+              if (!exists) {
+                pendingCommentaryRef.current.set(commentaryMsg.ballSeq, commentaryMsg);
+                return prev;
+              }
+              pendingCommentaryRef.current.delete(commentaryMsg.ballSeq);
+              return prev.map((b) =>
+                b.matchId === commentaryMsg.matchId && b.seq === commentaryMsg.ballSeq
+                  ? {
+                      ...b,
+                      commentary: commentaryMsg.commentary,
+                      commentaryStatus: commentaryMsg.status,
+                    }
+                  : b,
+              );
+            });
+          }
+          return;
+        }
+
         const ball = parseBallMessage(raw);
         if (!ball || ball.matchId !== matchId) {
           return;
+        }
+
+        const bufferedCommentary = pendingCommentaryRef.current.get(ball.seq);
+        const enrichedBall = bufferedCommentary
+          ? {
+              ...ball,
+              commentary: bufferedCommentary.commentary,
+              commentaryStatus: bufferedCommentary.status,
+            }
+          : ball;
+        if (bufferedCommentary) {
+          pendingCommentaryRef.current.delete(ball.seq);
         }
 
         // Deduplicate repeated sequences
@@ -342,9 +382,9 @@ export function useLiveMatch(
           return;
         }
 
-        seenSeqsRef.current.add(ball.seq);
-        lastContiguousSeqRef.current = ball.seq;
-        setBalls((prev) => mergeBalls(prev, [ball]));
+        seenSeqsRef.current.add(enrichedBall.seq);
+        lastContiguousSeqRef.current = enrichedBall.seq;
+        setBalls((prev) => mergeBalls(prev, [enrichedBall]));
         setLastUpdatedAt(new Date());
 
         const cycleChanged =

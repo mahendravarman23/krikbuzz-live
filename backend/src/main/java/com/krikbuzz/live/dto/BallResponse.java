@@ -1,6 +1,7 @@
 package com.krikbuzz.live.dto;
 
 import com.krikbuzz.live.entity.Ball;
+import com.krikbuzz.live.entity.CommentaryStatus;
 import com.krikbuzz.live.entity.ExtraType;
 import com.krikbuzz.live.entity.WicketType;
 import com.krikbuzz.live.simulator.CricketRulesEngine;
@@ -33,6 +34,7 @@ public record BallResponse(
         String overs,
         double runRate,
         String commentary,
+        CommentaryStatus commentaryStatus,
         Instant createdAt,
         boolean leaderboardChanged
 ) {
@@ -64,6 +66,7 @@ public record BallResponse(
                 CricketRulesEngine.formatOvers(ball.getLegalBallsAfter()),
                 CricketRulesEngine.calculateRunRate(ball.getScoreAfter(), ball.getLegalBallsAfter()),
                 ball.getCommentary(),
+                ball.getCommentaryStatus(),
                 ball.getCreatedAt(),
                 leaderboardChanged
         );

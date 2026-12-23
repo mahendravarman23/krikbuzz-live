@@ -395,3 +395,20 @@ erDiagram
 - **Spring Boot 3.5.16 + Flyway + PostgreSQL:** Mature, production-grade Java 17 stack with deterministic schema migrations (`ddl-auto: validate` in runtime, Flyway owning DDL).
 - **Isolated Test Profile (`application-test.yml`):** Excludes JDBC/JPA/Flyway autoconfiguration during Phase 1 unit/WebMvc tests so CI and local `.\mvnw.cmd clean test` pass without requiring production or local DB credentials.
 - **Tailwind CSS v4 (`@tailwindcss/vite`):** Zero-config CSS-first setup with fast Vite HMR.
+
+## Phase 9: AI Ball Commentary & Grounded Ask the Match
+
+### Asynchronous Commentary Pipeline & Quota Management
+- **Non-blocking After-Commit Flow:** `MatchSimulationService` commits the ball as `commentary_status = 'PENDING'` and publishes `BallCommittedEvent`. `BallBroadcastListener` immediately pushes `type: "ball"` over WebSocket, while `CommentaryWorker` asynchronously batches pending balls (`AI_COMMENTARY_BATCH_SIZE=10`, `AI_COMMENTARY_MAX_WAIT_MS=15000`, `AI_COMMENTARY_MAX_CONCURRENT_REQUESTS=2`).
+- **Atomic Claiming & Recovery:** `V5__ai_commentary_fields.sql` adds `commentary_attempts`, `commentary_claimed_at`, `commentary_updated_at`, and partial index `idx_balls_commentary_pending`. `CommentaryService.claimNextPendingBatch` atomically sets `commentary_claimed_at` with a 30s lease, releases the DB transaction before calling Gemini, validates every returned `seq` + `CommentaryValidator` rules (no invented numbers, no unrelated players, no speculative fielding/weather/speed terms), and persists `READY` or increments attempts up to `maxAttempts=3` (`FAILED`).
+- **WebSocket Update (`type: "commentary"`):** Committed commentary publishes `CommentaryUpdatedEvent` (`{"type":"commentary","matchId":"demo","ballSeq":125,"commentary":"...","status":"READY"}`), sent via `MatchWebSocketHub.notifyCommentaryUpdatedAsync` without touching `lastContiguousSeq` or duplicating `type: "ball"`.
+- **Quota Note:** At 30 balls/min (~43,200/day), batching 10 balls/request reduces Gemini traffic to ~3 RPM (~4,320 RPD). Continuous 24/7 operation still requires a Gemini tier/quota supporting ~4,320 RPD plus interactive chat/Ask requests.
+
+### Grounded Ask the Match (`POST /api/matches/:id/ask`)
+- **Two-Stage Anti-Hallucination Pipeline:**
+  1. **Intent Extraction:** `AskService` wraps `<UNTRUSTED_QUESTION>` and asks `gemini-3.5-flash-lite` for structured JSON `{intent, scope, player}` constrained to the allowlisted `AskIntent` and `AskScope` enums (with prompt-injection filtering and a safe deterministic fallback if Gemini is unavailable).
+  2. **Consistent Snapshot & Deterministic Rendering:** `AskSnapshotLoader` opens a `@Transactional(readOnly = true)` snapshot at a single `asOfSeq` and `cycleNumber`, computes exact batting/bowling/chase/over metrics in Java (`CricketRulesEngine`), and renders the answer strictly from stored numbers—zero LLM-generated numbers can enter the response. Unsupported questions return HTTP `200` with `grounded: false` and `"I don't have enough stored match data to answer that question."`.
+- **Rate Limiting:** `AskRateLimiter` enforces `5` questions per `60` seconds per authenticated user (`429` + `Retry-After`), separate from `ChatRateLimiter` (single-instance in-memory; Redis-backed in multi-instance deployments).
+
+### Phase 9 Verification Summary (`gemini-3.5-flash-lite` & 50-Client Benchmark)
+- **50-Client WebSocket Regression (with active simulator + AI commentary worker):** `50/50` connected, `500/500` expected ball receipts (`maxSeq=10`), `0` missing, `0` duplicates, `0` out-of-order, `p50=18ms`, `p95=330ms`, `p99=378ms`, `max=391ms` (all `< 1000ms`), `9/10` balls `READY` (`1` pending in-flight, `0` failed), `9` `type: "commentary"` broadcasts.

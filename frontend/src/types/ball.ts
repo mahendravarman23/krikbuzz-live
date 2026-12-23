@@ -1,5 +1,7 @@
 export type ExtraType = 'NONE' | 'WIDE' | 'NO_BALL' | 'BYE' | 'LEG_BYE';
 
+export type CommentaryStatus = 'PENDING' | 'READY' | 'FAILED';
+
 export type WicketType =
   | 'BOWLED'
   | 'CAUGHT'
@@ -31,8 +33,17 @@ export interface BallEvent {
   overs: string;
   runRate: number;
   commentary: string | null;
+  commentaryStatus?: CommentaryStatus;
   createdAt: string;
   leaderboardChanged?: boolean;
+}
+
+export interface CommentaryUpdateEvent {
+  type: 'commentary';
+  matchId: string;
+  ballSeq: number;
+  commentary: string;
+  status: CommentaryStatus;
 }
 
 export interface BallReplayResponse {

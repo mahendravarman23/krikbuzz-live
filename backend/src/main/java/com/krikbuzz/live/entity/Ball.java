@@ -98,6 +98,15 @@ public class Ball {
     @Column(name = "commentary_status", nullable = false, length = 20)
     private CommentaryStatus commentaryStatus;
 
+    @Column(name = "commentary_attempts", nullable = false)
+    private int commentaryAttempts;
+
+    @Column(name = "commentary_claimed_at")
+    private Instant commentaryClaimedAt;
+
+    @Column(name = "commentary_updated_at")
+    private Instant commentaryUpdatedAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -171,6 +180,20 @@ public class Ball {
     public void updateCommentary(String commentary, CommentaryStatus status) {
         this.commentary = commentary;
         this.commentaryStatus = status;
+        this.commentaryUpdatedAt = Instant.now();
+        this.commentaryClaimedAt = null;
+    }
+
+    public int getCommentaryAttempts() {
+        return commentaryAttempts;
+    }
+
+    public Instant getCommentaryClaimedAt() {
+        return commentaryClaimedAt;
+    }
+
+    public Instant getCommentaryUpdatedAt() {
+        return commentaryUpdatedAt;
     }
 
     public UUID getId() {
