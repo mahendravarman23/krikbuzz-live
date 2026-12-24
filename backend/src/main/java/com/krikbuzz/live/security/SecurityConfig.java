@@ -110,6 +110,21 @@ public class SecurityConfig {
                         )
                 )
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/",
+                                "/index.html",
+                                "/login",
+                                "/signup",
+                                "/assets/**",
+                                "/icons/**",
+                                "/sw.js",
+                                "/manifest.webmanifest",
+                                "/favicon.ico",
+                                "/favicon.svg",
+                                "/icon-192.svg",
+                                "/icon-512.svg"
+                        ).permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/health", "/ws").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/signup", "/api/auth/login").permitAll()
                         .requestMatchers(

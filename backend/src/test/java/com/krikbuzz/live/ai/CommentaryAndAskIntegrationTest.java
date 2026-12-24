@@ -90,6 +90,7 @@ class CommentaryAndAskIntegrationTest {
 
     @BeforeEach
     void setup() {
+        cleanup();
         mockMvc = MockMvcBuilders.webAppContextSetup(context)
                 .apply(springSecurity())
                 .build();
