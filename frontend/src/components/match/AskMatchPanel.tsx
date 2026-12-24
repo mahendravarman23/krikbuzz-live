@@ -107,27 +107,27 @@ export function AskMatchPanel({ matchId }: AskMatchPanelProps) {
   return (
     <section
       aria-label="Ask the Match AI Q&A"
-      className="rounded-2xl border border-slate-800 bg-[#0b1324] overflow-hidden"
+      className="rounded-2xl border border-[#DCE2D8] bg-white overflow-hidden shadow-xs"
     >
-      <div className="flex items-center justify-between border-b border-slate-800 px-5 py-3.5">
+      <div className="flex items-center justify-between border-b border-[#DCE2D8] px-5 py-3.5">
         <div className="flex items-center gap-2">
-          <HelpCircle className="h-4 w-4 text-teal-400" aria-hidden="true" />
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-200">
+          <HelpCircle className="h-4 w-4 text-[#155F43]" aria-hidden="true" />
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-[#17221C]">
             Ask the Match
           </h2>
         </div>
-        <span className="text-[11px] font-medium text-slate-400">
+        <span className="text-[11px] font-medium text-[#5A6B61]">
           Grounded in stored stats
         </span>
       </div>
 
       <div className="p-5 space-y-4">
         {!user ? (
-          <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 text-sm text-slate-300 flex flex-wrap items-center justify-between gap-3">
+          <div className="rounded-xl border border-[#DCE2D8] bg-[#F6F7F4] p-4 text-sm text-[#35463D] flex flex-wrap items-center justify-between gap-3">
             <span>Sign in to ask grounded questions about this match.</span>
             <Link
               to="/login"
-              className="rounded-lg bg-teal-500 px-3.5 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-teal-400 focus:outline-none focus:ring-2 focus:ring-teal-300"
+              className="rounded-xl bg-[#155F43] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#114D36] focus:outline-none focus:ring-2 focus:ring-[#155F43]"
             >
               Sign in
             </Link>
@@ -144,7 +144,7 @@ export function AskMatchPanel({ matchId }: AskMatchPanelProps) {
                     setQuestion(q);
                     void submitQuestion(q);
                   }}
-                  className="rounded-full border border-slate-700 bg-slate-900/70 px-2.5 py-1 text-xs text-slate-300 transition hover:border-teal-500/60 hover:text-teal-200 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-teal-400"
+                  className="rounded-full border border-[#DCE2D8] bg-[#F6F7F4] px-3 py-1 text-xs font-medium text-[#35463D] transition hover:border-[#155F43] hover:bg-[#EAF3EE] hover:text-[#155F43] disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-[#155F43]"
                 >
                   {q}
                 </button>
@@ -163,7 +163,7 @@ export function AskMatchPanel({ matchId }: AskMatchPanelProps) {
                 maxLength={300}
                 placeholder="Ask about score, top scorer, bowler, run rate..."
                 disabled={isLoading}
-                className="min-w-0 flex-1 rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:border-teal-400 focus:outline-none focus:ring-1 focus:ring-teal-400 disabled:opacity-60"
+                className="min-w-0 flex-1 rounded-xl border border-[#DCE2D8] bg-[#FAFBFA] px-3.5 py-2 text-sm text-[#17221C] placeholder-[#6B7B72] focus:border-[#155F43] focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#155F43] disabled:opacity-60"
               />
               {speechSupported && (
                 <button
@@ -172,10 +172,10 @@ export function AskMatchPanel({ matchId }: AskMatchPanelProps) {
                   disabled={isLoading || isListening}
                   aria-label={isListening ? 'Listening for question' : 'Speak your question'}
                   title={isListening ? 'Listening...' : 'Speak your question'}
-                  className={`inline-flex items-center justify-center rounded-xl border px-3 py-2 text-sm transition focus:outline-none focus:ring-2 focus:ring-teal-400 disabled:opacity-50 ${
+                  className={`inline-flex items-center justify-center rounded-xl border px-3 py-2 text-sm transition focus:outline-none focus:ring-2 focus:ring-[#155F43] disabled:opacity-50 ${
                     isListening
-                      ? 'border-teal-400 bg-teal-500/20 text-teal-200'
-                      : 'border-slate-700 bg-slate-900 text-slate-200 hover:border-teal-500/60 hover:text-white'
+                      ? 'border-[#155F43] bg-[#EAF3EE] text-[#155F43]'
+                      : 'border-[#DCE2D8] bg-[#F6F7F4] text-[#35463D] hover:border-[#155F43] hover:text-[#155F43]'
                   }`}
                 >
                   {isListening ? (
@@ -188,7 +188,7 @@ export function AskMatchPanel({ matchId }: AskMatchPanelProps) {
               <button
                 type="submit"
                 disabled={isLoading || !question.trim()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-teal-500 px-4 py-2 text-sm font-semibold text-slate-950 transition hover:bg-teal-400 disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-teal-300"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#155F43] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#114D36] disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-[#155F43]"
               >
                 <Send className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{isLoading ? 'Asking...' : 'Ask'}</span>
@@ -196,7 +196,7 @@ export function AskMatchPanel({ matchId }: AskMatchPanelProps) {
             </form>
 
             {voiceError && (
-              <p role="status" className="text-xs text-amber-300">
+              <p role="status" className="text-xs font-medium text-amber-800">
                 {voiceError}
               </p>
             )}
@@ -204,13 +204,13 @@ export function AskMatchPanel({ matchId }: AskMatchPanelProps) {
             {error && (
               <div
                 role="alert"
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-200"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-800"
               >
                 <span>{error}</span>
                 <button
                   type="button"
                   onClick={retry}
-                  className="inline-flex items-center gap-1 rounded-md border border-rose-400/40 px-2 py-1 text-[11px] font-semibold text-rose-100 hover:bg-rose-500/20"
+                  className="inline-flex items-center gap-1 rounded-md border border-rose-300 bg-white px-2 py-1 text-[11px] font-semibold text-rose-800 hover:bg-rose-100"
                 >
                   <RefreshCw className="h-3 w-3" aria-hidden="true" />
                   <span>Retry</span>
@@ -223,17 +223,17 @@ export function AskMatchPanel({ matchId }: AskMatchPanelProps) {
                 aria-live="polite"
                 className={`rounded-xl border p-3.5 space-y-2 ${
                   result.grounded
-                    ? 'border-teal-500/30 bg-teal-500/5'
-                    : 'border-amber-500/30 bg-amber-500/5'
+                    ? 'border-[#155F43]/25 bg-[#EAF3EE]/60'
+                    : 'border-amber-200 bg-amber-50'
                 }`}
               >
-                <p className="text-sm text-slate-100">{result.answer}</p>
-                <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-400 tabular-nums">
+                <p className="text-sm font-medium text-[#17221C]">{result.answer}</p>
+                <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#5A6B61] tabular-nums">
                   <span
                     className={`rounded px-1.5 py-0.5 font-semibold uppercase ${
                       result.grounded
-                        ? 'bg-teal-500/15 text-teal-300'
-                        : 'bg-amber-500/15 text-amber-300'
+                        ? 'bg-[#EAF3EE] text-[#155F43] border border-[#155F43]/20'
+                        : 'bg-amber-100 text-amber-900 border border-amber-300'
                     }`}
                   >
                     {result.grounded ? 'Verified Data' : 'Unsupported'}

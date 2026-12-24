@@ -1,5 +1,13 @@
 @import "tailwindcss";
 
+:root {
+  --kb-bg: #F6F7F4;
+  --kb-card: #FFFFFF;
+  --kb-accent: #155F43;
+  --kb-text: #17221C;
+  --kb-border: #DCE2D8;
+}
+
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }

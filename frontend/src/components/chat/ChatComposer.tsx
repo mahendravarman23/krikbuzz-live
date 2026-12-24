@@ -46,11 +46,11 @@ export function ChatComposer({
 
   if (!isAuthenticated) {
     return (
-      <div className="border-t border-slate-800 bg-slate-900/50 px-4 py-3 text-xs text-slate-300 flex items-center justify-between gap-3">
+      <div className="border-t border-[#DCE2D8] bg-[#F6F7F4] px-4 py-3 text-xs text-[#35463D] flex items-center justify-between gap-3">
         <span>Sign in to join the live fan chat.</span>
         <Link
           to="/login"
-          className="shrink-0 rounded-lg bg-teal-500 px-3 py-1.5 font-semibold text-slate-950 transition hover:bg-teal-400 focus:outline-none focus:ring-2 focus:ring-teal-300"
+          className="shrink-0 rounded-xl bg-[#155F43] px-3 py-1.5 font-semibold text-white transition hover:bg-[#114D36] focus:outline-none focus:ring-2 focus:ring-[#155F43]"
         >
           Sign in
         </Link>
@@ -61,10 +61,10 @@ export function ChatComposer({
   return (
     <form
       onSubmit={handleSubmit}
-      className="border-t border-slate-800 bg-slate-900/50 p-3.5 space-y-2"
+      className="border-t border-[#DCE2D8] bg-[#F6F7F4] p-3.5 space-y-2"
     >
       {sendError && (
-        <p role="alert" className="text-xs text-rose-300">
+        <p role="alert" className="text-xs font-medium text-rose-700">
           {sendError}
         </p>
       )}
@@ -82,14 +82,14 @@ export function ChatComposer({
             onKeyDown={handleKeyDown}
             placeholder="Cheer on the match... (Enter to send, Shift+Enter for newline)"
             disabled={isSending}
-            className="w-full resize-none rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500 disabled:opacity-60"
+            className="w-full resize-none rounded-xl border border-[#DCE2D8] bg-white px-3 py-2 text-sm text-[#17221C] placeholder-[#6B7B72] focus:border-[#155F43] focus:outline-none focus:ring-1 focus:ring-[#155F43] disabled:opacity-60"
           />
         </div>
         <button
           type="submit"
           disabled={isSending || isOverLimit || !text.trim()}
           aria-label="Send chat message"
-          className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-teal-500 px-3.5 text-sm font-semibold text-slate-950 transition hover:bg-teal-400 focus:outline-none focus:ring-2 focus:ring-teal-300 disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#155F43] px-3.5 text-sm font-semibold text-white transition hover:bg-[#114D36] focus:outline-none focus:ring-2 focus:ring-[#155F43] disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Send className="h-4 w-4" aria-hidden="true" />
           <span className="hidden sm:inline">
@@ -98,9 +98,9 @@ export function ChatComposer({
         </button>
       </div>
 
-      <div className="flex items-center justify-between text-[11px] text-slate-400">
+      <div className="flex items-center justify-between text-[11px] text-[#5A6B61]">
         <span>AI-moderated • 5 msgs / 10s</span>
-        <span className={isOverLimit ? 'font-semibold text-rose-300' : ''}>
+        <span className={isOverLimit ? 'font-semibold text-rose-700' : ''}>
           {codePointCount} / {MAX_CODE_POINTS}
         </span>
       </div>

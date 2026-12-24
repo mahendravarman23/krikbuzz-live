@@ -48,18 +48,18 @@ export function ChatPanel({
   return (
     <section
       aria-label="Live fan chat"
-      className="rounded-2xl border border-slate-800 bg-[#0b1324] overflow-hidden flex flex-col"
+      className="rounded-2xl border border-[#DCE2D8] bg-white overflow-hidden flex flex-col shadow-xs"
     >
-      <div className="flex items-center justify-between border-b border-slate-800 px-5 py-3.5">
+      <div className="flex items-center justify-between border-b border-[#DCE2D8] px-5 py-3.5">
         <div className="flex items-center gap-2">
-          <MessageSquare className="h-4 w-4 text-teal-300" aria-hidden="true" />
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-200">
+          <MessageSquare className="h-4 w-4 text-[#155F43]" aria-hidden="true" />
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-[#17221C]">
             Fan Chat
           </h2>
         </div>
         <span
-          className={`text-xs font-medium ${
-            connectionState === 'live' ? 'text-teal-300' : 'text-amber-200'
+          className={`text-xs font-semibold ${
+            connectionState === 'live' ? 'text-[#155F43]' : 'text-amber-700'
           }`}
         >
           {connectionState === 'live' ? 'Live' : 'Syncing'}
@@ -67,25 +67,25 @@ export function ChatPanel({
       </div>
 
       {isLoading ? (
-        <p className="px-5 py-8 text-center text-sm text-slate-400">
+        <p className="px-5 py-8 text-center text-sm text-[#5A6B61]">
           Loading fan chat...
         </p>
       ) : loadError ? (
         <div className="px-5 py-6 space-y-3 text-sm">
-          <p role="alert" className="text-rose-300">
+          <p role="alert" className="font-medium text-rose-700">
             {loadError}
           </p>
           <button
             type="button"
             onClick={onRetry}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-100 hover:bg-slate-700"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCE2D8] bg-[#F6F7F4] px-3 py-1.5 text-xs font-semibold text-[#17221C] hover:bg-[#EAECE6]"
           >
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Retry</span>
           </button>
         </div>
       ) : messages.length === 0 ? (
-        <p className="px-5 py-8 text-center text-sm text-slate-400">
+        <p className="px-5 py-8 text-center text-sm text-[#5A6B61]">
           No chat messages yet. Start the conversation!
         </p>
       ) : (

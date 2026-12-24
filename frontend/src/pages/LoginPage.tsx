@@ -1,5 +1,5 @@
 import { Eye, EyeOff, LogIn } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
@@ -12,6 +12,10 @@ export function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    document.title = 'Sign in — Krikbuzz Live';
+  }, []);
 
   function validate(): string | null {
     const trimmedEmail = email.trim();
@@ -47,10 +51,10 @@ export function LoginPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900/80 p-6 shadow-xl sm:p-8">
+    <div className="mx-auto w-full max-w-md rounded-2xl border border-[#DCE2D8] bg-white p-6 shadow-sm sm:p-8">
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-white">Sign in</h1>
-        <p className="mt-1 text-sm text-slate-400">
+        <h1 className="text-2xl font-bold text-[#17221C]">Sign in</h1>
+        <p className="mt-1 text-sm text-[#5A6B61]">
           Access your Krikbuzz Live account.
         </p>
       </div>
@@ -58,7 +62,7 @@ export function LoginPage() {
       {sessionExpiredMessage && (
         <div
           role="status"
-          className="mb-4 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-200"
+          className="mb-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900"
         >
           {sessionExpiredMessage}
         </div>
@@ -67,7 +71,7 @@ export function LoginPage() {
       {error && (
         <div
           role="alert"
-          className="mb-4 rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-200"
+          className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800"
         >
           {error}
         </div>
@@ -77,7 +81,7 @@ export function LoginPage() {
         <div>
           <label
             htmlFor="login-email"
-            className="block text-sm font-medium text-slate-200"
+            className="block text-sm font-semibold text-[#17221C]"
           >
             Email address
           </label>
@@ -88,14 +92,14 @@ export function LoginPage() {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="fan@example.com"
-            className="mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+            className="mt-1.5 w-full rounded-xl border border-[#DCE2D8] bg-[#FAFBFA] px-3.5 py-2.5 text-sm text-[#17221C] placeholder-[#6B7B72] focus:border-[#155F43] focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#155F43]"
           />
         </div>
 
         <div>
           <label
             htmlFor="login-password"
-            className="block text-sm font-medium text-slate-200"
+            className="block text-sm font-semibold text-[#17221C]"
           >
             Password
           </label>
@@ -107,13 +111,13 @@ export function LoginPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Enter your password"
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 pr-10 text-sm text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+              className="w-full rounded-xl border border-[#DCE2D8] bg-[#FAFBFA] px-3.5 py-2.5 pr-10 text-sm text-[#17221C] placeholder-[#6B7B72] focus:border-[#155F43] focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#155F43]"
             />
             <button
               type="button"
               onClick={() => setShowPassword((prev) => !prev)}
               aria-label={showPassword ? 'Hide password' : 'Show password'}
-              className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-slate-200"
+              className="absolute inset-y-0 right-0 flex items-center px-3 text-[#5A6B61] hover:text-[#17221C]"
             >
               {showPassword ? (
                 <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -127,16 +131,16 @@ export function LoginPage() {
         <button
           type="submit"
           disabled={isSubmitting}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#155F43] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#114D36] focus:outline-none focus:ring-2 focus:ring-[#155F43] focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
         >
           <LogIn className="h-4 w-4" aria-hidden="true" />
           <span>{isSubmitting ? 'Signing in...' : 'Sign in'}</span>
         </button>
       </form>
 
-      <p className="mt-6 text-center text-sm text-slate-400">
+      <p className="mt-6 text-center text-sm text-[#5A6B61]">
         New to Krikbuzz Live?{' '}
-        <Link to="/signup" className="font-medium text-emerald-400 hover:text-emerald-300">
+        <Link to="/signup" className="font-semibold text-[#155F43] hover:underline">
           Create an account
         </Link>
       </p>

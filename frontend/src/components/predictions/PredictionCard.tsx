@@ -66,59 +66,59 @@ export function PredictionCard({
   return (
     <section
       aria-label="Over prediction"
-      className="rounded-2xl border border-slate-800 bg-[#0b1324] p-5 space-y-4"
+      className="rounded-2xl border border-[#DCE2D8] bg-white p-5 space-y-4 shadow-xs"
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Target className="h-4 w-4 text-teal-300" aria-hidden="true" />
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-200">
+          <Target className="h-4 w-4 text-[#155F43]" aria-hidden="true" />
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-[#17221C]">
             Predict Next Over
           </h2>
         </div>
         {inningsNumber !== null && (
-          <span className="text-xs font-medium text-slate-400">
+          <span className="text-xs font-medium text-[#5A6B61]">
             Cycle #{match.currentCycle} • Innings {inningsNumber}
           </span>
         )}
       </div>
 
       {!isAuthenticated ? (
-        <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 text-sm text-slate-300 space-y-3">
+        <div className="rounded-xl border border-[#DCE2D8] bg-[#F6F7F4] p-4 text-sm text-[#35463D] space-y-3">
           <p>
             Sign in to predict total runs in the upcoming over and earn
             leaderboard points (10 pts exact, 3 pts adjacent).
           </p>
           <Link
             to="/login"
-            className="inline-flex items-center justify-center rounded-lg bg-teal-500 px-4 py-2 text-xs font-semibold text-slate-950 transition hover:bg-teal-400 focus:outline-none focus:ring-2 focus:ring-teal-300"
+            className="inline-flex items-center justify-center rounded-xl bg-[#155F43] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#114D36] focus:outline-none focus:ring-2 focus:ring-[#155F43]"
           >
             Sign in to predict
           </Link>
         </div>
       ) : openOver === null ? (
-        <p className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 text-sm text-slate-400">
+        <p className="rounded-xl border border-[#DCE2D8] bg-[#F6F7F4] p-4 text-sm text-[#5A6B61]">
           Prediction window is closed for the current innings.
         </p>
       ) : existingForOpenOver ? (
-        <div className="rounded-xl border border-teal-500/30 bg-teal-500/10 p-4 space-y-1.5">
+        <div className="rounded-xl border border-[#155F43]/25 bg-[#EAF3EE] p-4 space-y-1.5">
           <div className="flex items-center justify-between text-sm">
-            <span className="font-semibold text-white">
+            <span className="font-semibold text-[#17221C]">
               Over {openOver} Prediction: {existingForOpenOver.bucket} runs
             </span>
-            <span className="rounded bg-slate-900 px-2 py-0.5 text-xs font-semibold text-teal-300">
+            <span className="rounded bg-white px-2 py-0.5 text-xs font-bold text-[#155F43] border border-[#155F43]/20">
               {existingForOpenOver.status}
             </span>
           </div>
           {existingForOpenOver.awardedPoints !== null && (
-            <p className="text-xs text-teal-200">
+            <p className="text-xs font-medium text-[#155F43]">
               Awarded: {existingForOpenOver.awardedPoints} pts
             </p>
           )}
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-3.5">
-          <p className="text-sm text-slate-300">
-            Open for <strong className="text-white">Over {openOver}</strong>{' '}
+          <p className="text-sm text-[#35463D]">
+            Open for <strong className="text-[#17221C]">Over {openOver}</strong>{' '}
             (locks at first delivery)
           </p>
 
@@ -129,10 +129,10 @@ export function PredictionCard({
               return (
                 <label
                   key={option.value}
-                  className={`flex cursor-pointer items-center justify-center rounded-lg border px-2.5 py-2 text-xs font-semibold transition focus-within:ring-2 focus-within:ring-teal-400 sm:text-sm ${
+                  className={`flex min-h-[40px] cursor-pointer items-center justify-center rounded-xl border px-2.5 py-2 text-xs font-semibold transition focus-within:ring-2 focus-within:ring-[#155F43] sm:text-sm ${
                     checked
-                      ? 'border-teal-400 bg-teal-500/20 text-teal-200'
-                      : 'border-slate-700 bg-slate-900/80 text-slate-300 hover:border-slate-600'
+                      ? 'border-[#155F43] bg-[#EAF3EE] text-[#155F43]'
+                      : 'border-[#DCE2D8] bg-[#F6F7F4] text-[#35463D] hover:border-[#B6C2B5]'
                   }`}
                 >
                   <input
@@ -150,7 +150,7 @@ export function PredictionCard({
           </fieldset>
 
           {submitError && (
-            <p role="alert" className="text-xs text-rose-300">
+            <p role="alert" className="text-xs font-medium text-rose-700">
               {submitError}
             </p>
           )}
@@ -158,7 +158,7 @@ export function PredictionCard({
           <button
             type="submit"
             disabled={isSubmitting}
-            className="w-full rounded-lg bg-teal-500 px-4 py-2 text-sm font-semibold text-slate-950 transition hover:bg-teal-400 focus:outline-none focus:ring-2 focus:ring-teal-300 disabled:cursor-not-allowed disabled:opacity-60"
+            className="w-full min-h-[42px] rounded-xl bg-[#155F43] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#114D36] focus:outline-none focus:ring-2 focus:ring-[#155F43] focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {isSubmitting
               ? 'Submitting...'
@@ -167,7 +167,7 @@ export function PredictionCard({
         </form>
       )}
 
-      <p className="text-[11px] text-slate-400">
+      <p className="text-[11px] text-[#5A6B61]">
         Scoring: 10 pts exact, 3 pts adjacent. Incomplete overs are marked VOID.
       </p>
     </section>

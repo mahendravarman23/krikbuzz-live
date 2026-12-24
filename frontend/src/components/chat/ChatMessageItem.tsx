@@ -15,22 +15,22 @@ export function ChatMessageItem({ message, isOwnMessage }: ChatMessageItemProps)
     <li
       className={`rounded-xl border px-3.5 py-2.5 text-sm ${
         isOwnMessage
-          ? 'border-teal-500/30 bg-teal-500/10'
-          : 'border-slate-800/80 bg-slate-900/60'
+          ? 'border-[#155F43]/25 bg-[#EAF3EE]/70'
+          : 'border-[#DCE2D8] bg-[#FAFBFA]'
       }`}
     >
       <div className="flex items-center justify-between gap-2 text-xs">
         <span
           className={`font-semibold ${
-            isOwnMessage ? 'text-teal-300' : 'text-slate-200'
+            isOwnMessage ? 'text-[#155F43]' : 'text-[#17221C]'
           }`}
         >
           {message.name}
           {isOwnMessage && <span className="ml-1 text-[11px]">(You)</span>}
         </span>
-        <span className="tabular-nums text-slate-400">{timeLabel}</span>
+        <span className="tabular-nums text-[#5A6B61]">{timeLabel}</span>
       </div>
-      <p className="mt-1 whitespace-pre-wrap break-words text-slate-100">
+      <p className="mt-1 whitespace-pre-wrap break-words text-[#17221C]">
         {message.text}
       </p>
     </li>

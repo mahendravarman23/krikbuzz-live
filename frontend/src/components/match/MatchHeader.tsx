@@ -37,31 +37,33 @@ export function MatchHeader({ match, isStale, onSimulated }: MatchHeaderProps) {
   }
 
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <div className="space-y-1">
+    <div className="flex flex-col gap-3 rounded-2xl border border-[#DCE2D8] bg-white px-5 py-4 shadow-xs sm:flex-row sm:items-center sm:justify-between">
+      <div className="space-y-1.5">
         <div className="flex flex-wrap items-center gap-2">
           <span
             className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold tracking-wide ${
               showLiveBadge
-                ? 'bg-teal-500/15 text-teal-300 ring-1 ring-teal-500/40'
-                : 'bg-slate-800 text-slate-300 ring-1 ring-slate-700'
+                ? 'bg-[#EAF3EE] text-[#155F43] ring-1 ring-[#155F43]/30'
+                : 'bg-[#F1F4EF] text-[#44544B] ring-1 ring-[#DCE2D8]'
             }`}
           >
             <Radio className="h-3 w-3" aria-hidden="true" />
             <span>{match.status}</span>
           </span>
-          <span className="rounded-md bg-indigo-500/15 px-2 py-0.5 text-xs font-medium text-indigo-200 ring-1 ring-indigo-500/30">
+          <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-800 ring-1 ring-indigo-200">
             Simulated Demo
           </span>
-          <span className="rounded-md bg-slate-800/90 px-2 py-0.5 text-xs font-medium text-slate-300">
+          <span className="rounded-md bg-[#F6F7F4] px-2 py-0.5 text-xs font-medium text-[#35463D] ring-1 ring-[#DCE2D8]">
             Cycle #{match.currentCycle}
           </span>
-          <span className="rounded-md bg-slate-800/90 px-2 py-0.5 text-xs font-medium text-slate-300">
+          <span className="rounded-md bg-[#F6F7F4] px-2 py-0.5 text-xs font-medium text-[#35463D] ring-1 ring-[#DCE2D8]">
             {match.oversPerInnings} Overs
           </span>
-          <span className="text-xs text-slate-400">Seq #{match.lastSeq}</span>
+          <span className="text-xs font-medium text-[#5A6B61] tabular-nums">
+            Seq #{match.lastSeq}
+          </span>
         </div>
-        <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">
+        <h1 className="text-xl font-bold tracking-tight text-[#17221C] sm:text-2xl">
           {match.title}
         </h1>
       </div>
@@ -72,13 +74,13 @@ export function MatchHeader({ match, isStale, onSimulated }: MatchHeaderProps) {
             type="button"
             onClick={handleSimulate}
             disabled={isSimulating}
-            className="inline-flex items-center gap-2 rounded-lg bg-teal-500 px-4 py-2 text-sm font-semibold text-slate-950 transition hover:bg-teal-400 focus:outline-none focus:ring-2 focus:ring-teal-300 disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-xl bg-[#155F43] px-4 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-[#114D36] focus:outline-none focus:ring-2 focus:ring-[#155F43] focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
           >
             <Play className="h-4 w-4" aria-hidden="true" />
             <span>{isSimulating ? 'Simulating...' : 'Simulate next ball'}</span>
           </button>
           {simError && (
-            <p role="alert" className="text-xs text-rose-300">
+            <p role="alert" className="text-xs font-medium text-rose-700">
               {simError}
             </p>
           )}

@@ -11,10 +11,10 @@ export function MatchResult({ lastCycleResult, currentCycle }: MatchResultProps)
   }
 
   return (
-    <div className="flex items-center gap-2.5 rounded-xl border border-teal-500/30 bg-teal-500/10 px-4 py-2.5 text-sm text-teal-100">
-      <Trophy className="h-4 w-4 shrink-0 text-teal-300" aria-hidden="true" />
+    <div className="flex items-center gap-2.5 rounded-xl border border-[#155F43]/25 bg-[#EAF3EE] px-4 py-2.5 text-sm text-[#17221C]">
+      <Trophy className="h-4 w-4 shrink-0 text-[#155F43]" aria-hidden="true" />
       <span>
-        <strong className="font-semibold">Cycle #{currentCycle - 1} Result:</strong>{' '}
+        <strong className="font-semibold text-[#155F43]">Cycle #{currentCycle - 1} Result:</strong>{' '}
         {lastCycleResult}
       </span>
     </div>
